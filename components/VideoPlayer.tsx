@@ -143,8 +143,11 @@ export function VideoPlayer() {
       return false;
     };
 
+    let hasStartedPlayback = false;
+
     // When media starts playing successfully, clear timeouts and stay on this source
     const handlePlaybackSuccess = () => {
+      hasStartedPlayback = true;
       if (streamTimeoutRef.current) {
         clearTimeout(streamTimeoutRef.current);
         streamTimeoutRef.current = null;
@@ -154,21 +157,25 @@ export function VideoPlayer() {
       retryCountRef.current = 0;
     };
 
+    const handleLoadedData = () => {
+      setIsLoading(false);
+    };
+
     video.addEventListener("playing", handlePlaybackSuccess);
-    video.addEventListener("loadeddata", handlePlaybackSuccess);
+    video.addEventListener("loadeddata", handleLoadedData);
 
     // If source is YouTube, we render the YouTube embed iframe instead
     if (currentSource.type === "youtube") {
       setIsLoading(false);
       return () => {
         video.removeEventListener("playing", handlePlaybackSuccess);
-        video.removeEventListener("loadeddata", handlePlaybackSuccess);
+        video.removeEventListener("loadeddata", handleLoadedData);
       };
     }
 
-    // Allow HLS fragment loading to time out before switching to another source.
+    // Move to the next source if playback has not started within seven seconds.
     streamTimeoutRef.current = setTimeout(() => {
-      if (video.paused || video.readyState < 2) {
+      if (!hasStartedPlayback) {
         console.warn(`[Player] Connection timeout on "${currentSource.name}". Attempting next source...`);
         const switched = switchNextSource();
         if (!switched) {
@@ -181,7 +188,7 @@ export function VideoPlayer() {
           setIsLoading(false);
         }
       }
-    }, 20000);
+    }, 7000);
 
     // Ensure HLS stream passes through our Next.js proxy to avoid CORS/mixed-content blocks
     const streamUrl = currentSource.url?.startsWith("/api/proxy")
@@ -197,7 +204,7 @@ export function VideoPlayer() {
       }
       return () => {
         video.removeEventListener("playing", handlePlaybackSuccess);
-        video.removeEventListener("loadeddata", handlePlaybackSuccess);
+        video.removeEventListener("loadeddata", handleLoadedData);
       };
     }
 
@@ -321,7 +328,7 @@ export function VideoPlayer() {
         streamTimeoutRef.current = null;
       }
       video.removeEventListener("playing", handlePlaybackSuccess);
-      video.removeEventListener("loadeddata", handlePlaybackSuccess);
+      video.removeEventListener("loadeddata", handleLoadedData);
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -623,13 +630,13 @@ export function VideoPlayer() {
 
         {/* Bottom HUD Controls Overlay */}
         <div
-          className={`absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-4 pt-12 z-30 transition-opacity duration-300 ${
+          className={`absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-2 sm:p-4 pt-8 sm:pt-12 z-30 transition-opacity duration-300 ${
             showControls ? "opacity-100" : "opacity-0 pointer-events-none"
           }`}
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             {/* Left Controls: Channel switch, Play/Pause, Volume */}
-            <div className="flex items-center gap-2">
+            <div className="flex w-full min-w-0 items-center justify-between gap-1 sm:w-auto sm:justify-start sm:gap-1 sm:rounded-xl sm:border sm:border-white/10 sm:bg-black/40 sm:p-1 sm:backdrop-blur-md">
               {/* Prev Channel */}
               <button
                 onClick={prevChannel}
@@ -664,7 +671,7 @@ export function VideoPlayer() {
               </button>
 
               {/* Volume Slider & 100% Display */}
-              <div className="flex items-center gap-1.5 group/vol ml-1">
+              <div className="flex items-center gap-1 group/vol sm:ml-1 sm:gap-1.5">
                 <button
                   onClick={() => setIsMuted(!isMuted)}
                   title={isMuted ? t("Unmute (M)", "সাউন্ড অন") : t("Mute (M)", "মিউট")}
@@ -687,9 +694,9 @@ export function VideoPlayer() {
                     setVolume(newVol);
                     setIsMuted(newVol === 0);
                   }}
-                  className="w-16 sm:w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                  className="w-12 sm:w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-rose-500"
                 />
-                <span className="text-[10px] font-mono font-bold text-gray-300 min-w-7 text-right">
+                <span className="hidden sm:inline text-[10px] font-mono font-bold text-gray-300 min-w-7 text-right">
                   {isMuted ? "0%" : `${Math.round(volume * 100)}%`}
                 </span>
               </div>
@@ -716,13 +723,13 @@ export function VideoPlayer() {
             </div>
 
             {/* Right Controls: Quality, Source Selector, PiP, Cinema, Fullscreen */}
-            <div className="flex items-center gap-2">
+            <div className="flex w-full min-w-0 items-center justify-between gap-1 sm:w-auto sm:justify-start sm:gap-1 sm:rounded-xl sm:border sm:border-white/10 sm:bg-black/40 sm:p-1 sm:backdrop-blur-md">
               {/* Source Selector Dropdown */}
-              <div className="relative group/src">
+              <div className="relative min-w-0 max-w-[118px] flex-1 sm:max-w-none sm:flex-none group/src">
                 <select
                   value={currentSource.id}
                   onChange={(e) => handleManualSourceSelect(e.target.value)}
-                  className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:border-rose-500 hover:bg-white/10 cursor-pointer appearance-none pr-6"
+                  className="w-full truncate bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2 py-1 text-[10px] sm:px-2.5 sm:text-xs font-medium focus:outline-none focus:border-rose-500 hover:bg-white/10 cursor-pointer appearance-none pr-5"
                 >
                   {currentChannel.sources.map((src) => (
                     <option key={src.id} value={src.id} className="bg-gray-900 text-white">
@@ -750,7 +757,7 @@ export function VideoPlayer() {
                     value={selectedQuality}
                     disabled={availableQualities.length === 1}
                     onChange={(e) => handleQualityChange(Number(e.target.value))}
-                    className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2 py-1 text-xs font-medium focus:outline-none hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                    className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-1.5 sm:px-2 py-1 text-[10px] sm:text-xs font-medium focus:outline-none hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {availableQualities.length > 1 && (
                       <option value={-1} className="bg-gray-900 text-white">
@@ -774,7 +781,7 @@ export function VideoPlayer() {
               <button
                 onClick={() => setIsStatsOpen((prev) => !prev)}
                 title={t("Stream Diagnostic Stats", "স্ট্রিম তথ্য")}
-                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors hidden sm:block"
+                className="p-1.5 sm:p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
               >
                 <Activity className="w-4 h-4" />
               </button>
@@ -787,7 +794,7 @@ export function VideoPlayer() {
                     ? t("Exit Cinema Mode (C)", "সিনেমা মোড বন্ধ")
                     : t("Cinema Mode (C)", "সিনেমা মোড")
                 }
-                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors hidden sm:block"
+                className="p-1.5 sm:p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
               >
                 <Monitor className="w-4 h-4" />
               </button>
@@ -797,7 +804,7 @@ export function VideoPlayer() {
                 <button
                   onClick={togglePiP}
                   title={t("Picture-in-Picture (P)", "পিকচার-ইন-পিকচার")}
-                  className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors hidden sm:block"
+                  className="p-1.5 sm:p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                 >
                   <PictureInPicture2 className="w-4 h-4" />
                 </button>

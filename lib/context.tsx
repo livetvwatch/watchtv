@@ -63,7 +63,7 @@ interface AppContextType {
   prevChannel: () => void;
 }
 
-const DEFAULT_CHANNEL = CHANNELS.find((c) => c.id === "starjalsha") || CHANNELS[0];
+const DEFAULT_CHANNEL = CHANNELS.find((c) => c.id === "zeebangla") || CHANNELS[0];
 
 const AppContext = createContext<AppContextType | null>(null);
 
@@ -299,4 +299,3 @@ export function useApp() {
   }
   return context;
 }
-

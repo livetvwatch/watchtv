@@ -164,7 +164,7 @@ export function VideoPlayer() {
       };
     }
 
-    // Set connection timeout (9 seconds) to auto-switch if a server hangs
+    // Allow HLS fragment loading to time out before switching to another source.
     streamTimeoutRef.current = setTimeout(() => {
       if (video.paused || video.readyState < 2) {
         console.warn(`[Player] Connection timeout on "${currentSource.name}". Attempting next source...`);
@@ -179,7 +179,7 @@ export function VideoPlayer() {
           setIsLoading(false);
         }
       }
-    }, 9000);
+    }, 20000);
 
     // Ensure HLS stream passes through our Next.js proxy to avoid CORS/mixed-content blocks
     const streamUrl = currentSource.url?.startsWith("/api/proxy")
@@ -791,4 +791,3 @@ export function VideoPlayer() {
     </div>
   );
 }
-

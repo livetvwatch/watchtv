@@ -55,7 +55,9 @@ export function VideoPlayer() {
   const [showControls, setShowControls] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
-  const [availableQualities, setAvailableQualities] = useState<{ id: number; name: string }[]>([]);
+  const [availableQualities, setAvailableQualities] = useState<
+    { id: number; name: string; height: number }[]
+  >([]);
   const [selectedQuality, setSelectedQuality] = useState<number>(-1); // -1 = Auto
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const retryCountRef = useRef<number>(0);
@@ -232,12 +234,18 @@ export function VideoPlayer() {
         }
 
         // Parse quality levels
-        if (data.levels && data.levels.length > 1) {
-          const qualities = data.levels.map((lvl, index) => ({
-            id: index,
-            name: lvl.height ? `${lvl.height}p` : `${Math.round(lvl.bitrate / 1000)}k`,
-          }));
+        if (data.levels.length > 0) {
+          const qualities = data.levels
+            .map((lvl, index) => ({
+              id: index,
+              height: lvl.height,
+              name: lvl.height ? `${lvl.height}p` : `${Math.round(lvl.bitrate / 1000)}k`,
+            }))
+            .sort((a, b) => b.height - a.height);
           setAvailableQualities(qualities);
+          if (qualities.length === 1) {
+            setSelectedQuality(qualities[0].id);
+          }
         }
       });
 
@@ -725,22 +733,41 @@ export function VideoPlayer() {
                 <Layers className="w-3 h-3 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
 
-              {/* Quality Selector (if multiple HLS levels) */}
+              {/* Resolution Selector */}
               {availableQualities.length > 0 && currentSource.type !== "youtube" && (
-                <select
-                  value={selectedQuality}
-                  onChange={(e) => handleQualityChange(parseInt(e.target.value))}
-                  className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2 py-1 text-xs font-medium focus:outline-none hover:bg-white/10 cursor-pointer"
-                >
-                  <option value={-1} className="bg-gray-900 text-white">
-                    Auto
-                  </option>
-                  {availableQualities.map((q) => (
-                    <option key={q.id} value={q.id} className="bg-gray-900 text-white">
-                      {q.name}
-                    </option>
-                  ))}
-                </select>
+                <label className="flex items-center gap-1.5 text-xs text-gray-300">
+                  <span className="hidden sm:inline">{t("Quality", "রেজোলিউশন")}</span>
+                  <select
+                    aria-label={t("Video quality", "ভিডিও রেজোলিউশন")}
+                    title={
+                      availableQualities.length > 1
+                        ? t("Choose video quality", "ভিডিও রেজোলিউশন বেছে নিন")
+                        : t(
+                            "This stream only provides one resolution",
+                            "এই স্ট্রিমে শুধু একটি রেজোলিউশন পাওয়া যায়"
+                          )
+                    }
+                    value={selectedQuality}
+                    disabled={availableQualities.length === 1}
+                    onChange={(e) => handleQualityChange(Number(e.target.value))}
+                    className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2 py-1 text-xs font-medium focus:outline-none hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {availableQualities.length > 1 && (
+                      <option value={-1} className="bg-gray-900 text-white">
+                        {t("Auto", "স্বয়ংক্রিয়")}
+                      </option>
+                    )}
+                    {availableQualities.map((quality) => (
+                      <option
+                        key={quality.id}
+                        value={quality.id}
+                        className="bg-gray-900 text-white"
+                      >
+                        {quality.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
 
               {/* Stats for nerds */}

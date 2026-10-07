@@ -1,0 +1,794 @@
+"use client";
+
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import Hls from "hls.js";
+import { useApp } from "@/lib/context";
+import {
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
+  PictureInPicture2,
+  Tv,
+  Radio,
+  Share2,
+  Sparkles,
+  RefreshCw,
+  AlertCircle,
+  Activity,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  Monitor,
+} from "lucide-react";
+import { AudioVisualizer } from "./AudioVisualizer";
+
+export function VideoPlayer() {
+  const {
+    currentChannel,
+    currentSource,
+    setCurrentSourceId,
+    isPlaying,
+    setIsPlaying,
+    isMuted,
+    setIsMuted,
+    volume,
+    setVolume,
+    isCinemaMode,
+    setIsCinemaMode,
+    isRadioMode,
+    setIsRadioMode,
+    t,
+    nextChannel,
+    prevChannel,
+    setIsStatsOpen,
+  } = useApp();
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hlsRef = useRef<Hls | null>(null);
+
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [showControls, setShowControls] = useState<boolean>(true);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [availableQualities, setAvailableQualities] = useState<{ id: number; name: string }[]>([]);
+  const [selectedQuality, setSelectedQuality] = useState<number>(-1); // -1 = Auto
+  const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const retryCountRef = useRef<number>(0);
+  const lastChannelIdRef = useRef<string>(currentChannel.id);
+  const failedSourceIdsRef = useRef<Set<string>>(new Set());
+  const streamTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  // Mouse activity tracker for HUD auto-hide
+  const handleMouseMove = useCallback(() => {
+    setShowControls(true);
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    controlsTimeoutRef.current = setTimeout(() => {
+      setShowControls(false);
+    }, 3500);
+  }, []);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    };
+  }, []);
+
+  // Initialize and attach HLS stream
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (streamTimeoutRef.current) {
+      clearTimeout(streamTimeoutRef.current);
+      streamTimeoutRef.current = null;
+    }
+
+    // Reset state on channel or source change
+    setIsLoading(true);
+    setStreamError(null);
+    setAvailableQualities([]);
+    setSelectedQuality(-1);
+
+    if (lastChannelIdRef.current !== currentChannel.id) {
+      lastChannelIdRef.current = currentChannel.id;
+      retryCountRef.current = 0;
+      failedSourceIdsRef.current.clear();
+    }
+
+    if (hlsRef.current) {
+      hlsRef.current.destroy();
+      hlsRef.current = null;
+    }
+
+    // Helper to find and switch to the next untried source for this channel
+    const switchNextSource = () => {
+      failedSourceIdsRef.current.add(currentSource.id);
+      const sources = currentChannel.sources;
+      const currentIndex = sources.findIndex((s) => s.id === currentSource.id);
+      let nextSource: (typeof sources)[0] | undefined;
+
+      for (let i = 1; i < sources.length; i++) {
+        const candidate = sources[(currentIndex + i) % sources.length];
+        if (!failedSourceIdsRef.current.has(candidate.id)) {
+          nextSource = candidate;
+          break;
+        }
+      }
+
+      if (nextSource) {
+        console.log(`[Player] Auto-failover: "${currentSource.name}" failed, switching to "${nextSource.name}"`);
+        if (hlsRef.current) {
+          hlsRef.current.destroy();
+          hlsRef.current = null;
+        }
+        if (streamTimeoutRef.current) {
+          clearTimeout(streamTimeoutRef.current);
+          streamTimeoutRef.current = null;
+        }
+        setIsLoading(true);
+        setStreamError(null);
+        setCurrentSourceId(nextSource.id);
+        return true;
+      }
+      return false;
+    };
+
+    // When media starts playing successfully, clear timeouts and stay on this source
+    const handlePlaybackSuccess = () => {
+      if (streamTimeoutRef.current) {
+        clearTimeout(streamTimeoutRef.current);
+        streamTimeoutRef.current = null;
+      }
+      setIsLoading(false);
+      setStreamError(null);
+      retryCountRef.current = 0;
+    };
+
+    video.addEventListener("playing", handlePlaybackSuccess);
+    video.addEventListener("loadeddata", handlePlaybackSuccess);
+
+    // If source is YouTube, we render the YouTube embed iframe instead
+    if (currentSource.type === "youtube") {
+      setIsLoading(false);
+      return () => {
+        video.removeEventListener("playing", handlePlaybackSuccess);
+        video.removeEventListener("loadeddata", handlePlaybackSuccess);
+      };
+    }
+
+    // Set connection timeout (9 seconds) to auto-switch if a server hangs
+    streamTimeoutRef.current = setTimeout(() => {
+      if (video.paused || video.readyState < 2) {
+        console.warn(`[Player] Connection timeout on "${currentSource.name}". Attempting next source...`);
+        const switched = switchNextSource();
+        if (!switched) {
+          setStreamError(
+            tRef.current(
+              "All stream servers are currently unreachable. Please try again.",
+              "কোনো সার্ভার থেকেই স্ট্রিম চালানো সম্ভব হয়নি। অনুগ্রহ করে বিকল্প সার্ভার চেষ্টা করুন।"
+            )
+          );
+          setIsLoading(false);
+        }
+      }
+    }, 9000);
+
+    // Ensure HLS stream passes through our Next.js proxy to avoid CORS/mixed-content blocks
+    const streamUrl = currentSource.url?.startsWith("/api/proxy")
+      ? currentSource.url
+      : currentSource.url
+      ? `/api/proxy?url=${encodeURIComponent(currentSource.url)}`
+      : null;
+
+    if (!streamUrl) {
+      if (!switchNextSource()) {
+        setStreamError("Stream URL unavailable");
+        setIsLoading(false);
+      }
+      return () => {
+        video.removeEventListener("playing", handlePlaybackSuccess);
+        video.removeEventListener("loadeddata", handlePlaybackSuccess);
+      };
+    }
+
+    if (Hls.isSupported()) {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        backBufferLength: 60,
+        maxBufferLength: 30,
+        liveSyncDurationCount: 3,
+        manifestLoadingTimeOut: 10000,
+        levelLoadingTimeOut: 10000,
+        fragLoadingTimeOut: 15000,
+      });
+
+      hlsRef.current = hls;
+
+      hls.loadSource(streamUrl);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+        setIsLoading(false);
+        setStreamError(null);
+        // Ensure volume is 100% unmuted on channel selection
+        video.muted = false;
+        video.volume = 1.0;
+        if (isPlaying) {
+          video.play().catch(() => {
+            // Autoplay with sound might only be blocked on cold page load before first interaction
+            video.muted = true;
+            setIsMuted(true);
+            video.play().catch(() => {});
+          });
+        }
+
+        // Parse quality levels
+        if (data.levels && data.levels.length > 1) {
+          const qualities = data.levels.map((lvl, index) => ({
+            id: index,
+            name: lvl.height ? `${lvl.height}p` : `${Math.round(lvl.bitrate / 1000)}k`,
+          }));
+          setAvailableQualities(qualities);
+        }
+      });
+
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) {
+          switch (data.type) {
+            case Hls.ErrorTypes.NETWORK_ERROR:
+              retryCountRef.current += 1;
+              if (retryCountRef.current <= 1) {
+                hls.startLoad();
+              } else {
+                const switched = switchNextSource();
+                if (!switched) {
+                  hls.destroy();
+                  setStreamError(
+                    tRef.current(
+                      "Unable to connect to stream server. Please try alternative source.",
+                      "স্ট্রিম সার্ভারের সাথে সংযোগ স্থাপন করা সম্ভব হয়নি। বিকল্প সার্ভার চেষ্টা করুন।"
+                    )
+                  );
+                  setIsLoading(false);
+                }
+              }
+              break;
+            case Hls.ErrorTypes.MEDIA_ERROR:
+              hls.recoverMediaError();
+              break;
+            default: {
+              const switched = switchNextSource();
+              if (!switched) {
+                hls.destroy();
+                setStreamError(
+                  tRef.current(
+                    "Playback error. Please try alternative source.",
+                    "প্লেব্যাক ত্রুটি। অনুগ্রহ করে বিকল্প সার্ভার নির্বাচন করুন।"
+                  )
+                );
+                setIsLoading(false);
+              }
+              break;
+            }
+          }
+        }
+      });
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      // Native Safari HLS
+      video.src = streamUrl;
+      video.addEventListener("loadedmetadata", () => {
+        setIsLoading(false);
+        video.muted = false;
+        video.volume = 1.0;
+        if (isPlaying) video.play().catch(() => {});
+      });
+      video.addEventListener("error", () => {
+        const switched = switchNextSource();
+        if (!switched) {
+          setIsLoading(false);
+          setStreamError(
+            tRef.current("Stream playback error in browser.", "ব্রাউজারে স্ট্রিম চালাতে ত্রুটি হয়েছে।")
+          );
+        }
+      });
+    } else {
+      if (!switchNextSource()) {
+        setStreamError("HLS playback not supported on this browser.");
+        setIsLoading(false);
+      }
+    }
+
+    return () => {
+      if (streamTimeoutRef.current) {
+        clearTimeout(streamTimeoutRef.current);
+        streamTimeoutRef.current = null;
+      }
+      video.removeEventListener("playing", handlePlaybackSuccess);
+      video.removeEventListener("loadeddata", handlePlaybackSuccess);
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+    };
+  }, [currentSource.id, currentSource.url, currentSource.type]);
+
+  // Sync play/pause with state
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || currentSource.type === "youtube") return;
+
+    if (isPlaying && video.paused) {
+      video.play().catch(() => {});
+    } else if (!isPlaying && !video.paused) {
+      video.pause();
+    }
+  }, [isPlaying, currentSource.type]);
+
+  // Sync volume and mute
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = isMuted;
+    video.volume = volume;
+  }, [volume, isMuted]);
+
+  // Handle Fullscreen Toggle
+  const toggleFullscreen = () => {
+    if (!containerRef.current) return;
+    if (!document.fullscreenElement) {
+      containerRef.current.requestFullscreen().catch(() => {});
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen().catch(() => {});
+      setIsFullscreen(false);
+    }
+  };
+
+  // Handle PiP
+  const togglePiP = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (document.pictureInPictureEnabled) {
+        await video.requestPictureInPicture();
+      }
+    } catch (err) {
+      console.warn("PiP error:", err);
+    }
+  };
+
+  // Quality switch handler
+  const handleQualityChange = (levelIndex: number) => {
+    setSelectedQuality(levelIndex);
+    if (hlsRef.current) {
+      hlsRef.current.currentLevel = levelIndex;
+    }
+  };
+
+  // Copy shareable link
+  const handleShare = () => {
+    if (typeof window !== "undefined") {
+      const url = `${window.location.origin}/?channel=${currentChannel.id}`;
+      navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    }
+  };
+
+  // Keyboard shortcut listener for active player
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't trigger if user is typing in an input
+      if (
+        document.activeElement?.tagName === "INPUT" ||
+        document.activeElement?.tagName === "TEXTAREA"
+      ) {
+        return;
+      }
+
+      switch (e.code) {
+        case "Space":
+          e.preventDefault();
+          setIsPlaying(!isPlaying);
+          break;
+        case "KeyF":
+          e.preventDefault();
+          toggleFullscreen();
+          break;
+        case "KeyM":
+          e.preventDefault();
+          setIsMuted(!isMuted);
+          break;
+        case "KeyC":
+          e.preventDefault();
+          setIsCinemaMode((prev) => !prev);
+          break;
+        case "KeyP":
+          e.preventDefault();
+          togglePiP();
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          setVolume(Math.min(1, volume + 0.1));
+          setIsMuted(false);
+          break;
+        case "ArrowDown":
+          e.preventDefault();
+          setVolume(Math.max(0, volume - 0.1));
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+          nextChannel();
+          break;
+        case "ArrowLeft":
+          e.preventDefault();
+          prevChannel();
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isPlaying,
+    isMuted,
+    volume,
+    setIsPlaying,
+    setIsMuted,
+    setVolume,
+    nextChannel,
+    prevChannel,
+  ]);
+
+  const handleManualSourceSelect = (sourceId: string) => {
+    failedSourceIdsRef.current.clear();
+    setCurrentSourceId(sourceId);
+  };
+
+  return (
+    <div
+      className={`relative w-full transition-all duration-500 ${
+        isCinemaMode
+          ? "fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 sm:p-6"
+          : "rounded-2xl"
+      }`}
+    >
+      {/* Ambilight / Dynamic Ambient Backlight Glow */}
+      <div
+        className="absolute -inset-2 sm:-inset-4 rounded-3xl opacity-40 blur-2xl pointer-events-none transition-all duration-1000"
+        style={{
+          background: `radial-gradient(circle, ${currentChannel.themeColor} 0%, transparent 70%)`,
+        }}
+      />
+
+      {/* Main Video Frame */}
+      <div
+        ref={containerRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setShowControls(false)}
+        className={`relative w-full aspect-video bg-black overflow-hidden shadow-2xl border border-white/10 group select-none ${
+          isCinemaMode
+            ? "max-w-6xl max-h-[88vh] rounded-2xl ring-1 ring-white/20"
+            : "rounded-2xl"
+        }`}
+      >
+        {/* Audio-only Radio Mode Display */}
+        {isRadioMode ? (
+          <AudioVisualizer channel={currentChannel} isPlaying={isPlaying} />
+        ) : currentSource.type === "youtube" ? (
+          /* Official YouTube 24/7 Live Stream Embed */
+          <div className="w-full h-full relative">
+            <iframe
+              src={
+                currentSource.channelId
+                  ? `https://www.youtube.com/embed/live_stream?channel=${currentSource.channelId}&autoplay=1&mute=${isMuted ? 1 : 0}&rel=0&playsinline=1&modestbranding=1`
+                  : `https://www.youtube.com/embed/${
+                      currentSource.youtubeId || "GATXTJQvlNs"
+                    }?autoplay=1&mute=${isMuted ? 1 : 0}&rel=0&playsinline=1&modestbranding=1`
+              }
+              title={`${currentChannel.name} Live`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="w-full h-full border-0 absolute inset-0"
+            />
+          </div>
+        ) : (
+          /* Direct HLS HTML5 Video Player */
+          <video
+            ref={videoRef}
+            playsInline
+            autoPlay
+            className="w-full h-full object-contain bg-black cursor-pointer"
+            onClick={() => setIsPlaying(!isPlaying)}
+          />
+        )}
+
+        {/* Loading Spinner */}
+        {isLoading && currentSource.type !== "youtube" && (
+          <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-3 backdrop-blur-sm z-20 pointer-events-none">
+            <div className="relative w-14 h-14">
+              <div
+                className="w-full h-full rounded-full border-4 border-t-rose-500 border-white/10 animate-spin"
+                style={{ borderTopColor: currentChannel.themeColor }}
+              />
+              <Tv className="w-6 h-6 text-white absolute inset-0 m-auto" />
+            </div>
+            <p className="text-sm font-semibold text-gray-200">
+              {t("Connecting to Live Broadcast...", "লাইভ সম্প্রচারে যুক্ত হচ্ছে...")}
+            </p>
+            <p className="text-xs text-gray-400 font-mono">
+              {currentChannel.name} • {currentSource.name}
+            </p>
+          </div>
+        )}
+
+        {/* Stream Error Overlay with 1-Click Fallback */}
+        {streamError && (
+          <div className="absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-6 text-center z-20 backdrop-blur-md">
+            <div className="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mb-3">
+              <AlertCircle className="w-7 h-7" />
+            </div>
+            <h3 className="text-lg font-bold text-white mb-1">
+              {t("Stream Currently Offline or Blocked", "স্ট্রিম সংযোগে সাময়িক সমস্যা")}
+            </h3>
+            <p className="text-xs text-gray-400 max-w-md mb-4">{streamError}</p>
+
+            <div className="flex flex-wrap gap-2.5 justify-center">
+              {currentChannel.sources.map((src) => (
+                <button
+                  key={src.id}
+                  onClick={() => handleManualSourceSelect(src.id)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all ${
+                    src.id === currentSource.id
+                      ? "bg-rose-600 text-white"
+                      : "bg-white/10 hover:bg-white/20 text-gray-200 border border-white/10"
+                  }`}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>
+                    {t("Switch to", "যান:")} {src.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Top Floating Badge Bar */}
+        <div
+          className={`absolute top-4 left-4 right-4 flex items-center justify-between z-30 transition-opacity duration-300 pointer-events-none ${
+            showControls ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          {/* Channel Name & Live Badge */}
+          <div className="flex items-center gap-2.5 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 pointer-events-auto">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
+            </span>
+            <span className="text-xs font-bold uppercase tracking-wider text-white">
+              {t("LIVE", "সরাসরি")}
+            </span>
+            <span className="text-white/40">|</span>
+            <span className="text-xs font-bold text-gray-200">
+              {currentChannel.nameBn} ({currentChannel.name})
+            </span>
+          </div>
+
+          {/* Quick Actions (Share, Cinema Exit, Stats) */}
+          <div className="flex items-center gap-2 pointer-events-auto">
+            <button
+              onClick={handleShare}
+              title={t("Share channel link", "চ্যানেল লিংক কপি করুন")}
+              className="p-2 rounded-full bg-black/60 hover:bg-black/90 backdrop-blur-md border border-white/10 text-gray-200 hover:text-white transition-all text-xs flex items-center gap-1.5"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              {copiedLink && (
+                <span className="text-[11px] text-emerald-400 font-semibold pr-1">
+                  {t("Copied!", "কপি হয়েছে!")}
+                </span>
+              )}
+            </button>
+
+            {isCinemaMode && (
+              <button
+                onClick={() => setIsCinemaMode(false)}
+                title={t("Exit Cinema Mode (C)", "সিনেমা মোড বন্ধ করুন")}
+                className="px-3 py-1.5 rounded-full bg-rose-600/80 hover:bg-rose-600 text-white backdrop-blur-md text-xs font-bold transition-all"
+              >
+                ✕ {t("Exit Cinema", "বন্ধ")}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom HUD Controls Overlay */}
+        <div
+          className={`absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-4 pt-12 z-30 transition-opacity duration-300 ${
+            showControls ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            {/* Left Controls: Channel switch, Play/Pause, Volume */}
+            <div className="flex items-center gap-2">
+              {/* Prev Channel */}
+              <button
+                onClick={prevChannel}
+                title={t("Previous Channel (←)", "আগের চ্যানেল (←)")}
+                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+
+              {/* Play/Pause (for HLS) */}
+              {currentSource.type !== "youtube" && (
+                <button
+                  onClick={() => setIsPlaying(!isPlaying)}
+                  title={isPlaying ? t("Pause (Space)", "থামান") : t("Play (Space)", "চালান")}
+                  className="p-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-950/60 transition-transform active:scale-95"
+                >
+                  {isPlaying ? (
+                    <Pause className="w-4 h-4 fill-white" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-white ml-0.5" />
+                  )}
+                </button>
+              )}
+
+              {/* Next Channel */}
+              <button
+                onClick={nextChannel}
+                title={t("Next Channel (→)", "পরের চ্যানেল (→)")}
+                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+
+              {/* Volume Slider & 100% Display */}
+              <div className="flex items-center gap-1.5 group/vol ml-1">
+                <button
+                  onClick={() => setIsMuted(!isMuted)}
+                  title={isMuted ? t("Unmute (M)", "সাউন্ড অন") : t("Mute (M)", "মিউট")}
+                  className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                >
+                  {isMuted || volume === 0 ? (
+                    <VolumeX className="w-5 h-5 text-rose-400" />
+                  ) : (
+                    <Volume2 className="w-5 h-5" />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => {
+                    const newVol = parseFloat(e.target.value);
+                    setVolume(newVol);
+                    setIsMuted(newVol === 0);
+                  }}
+                  className="w-16 sm:w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                />
+                <span className="text-[10px] font-mono font-bold text-gray-300 min-w-7 text-right">
+                  {isMuted ? "0%" : `${Math.round(volume * 100)}%`}
+                </span>
+              </div>
+
+              {/* Radio / Audio-only toggle */}
+              <button
+                onClick={() => setIsRadioMode((prev) => !prev)}
+                title={
+                  isRadioMode
+                    ? t("Switch to Video Mode", "ভিডিও মোডে যান")
+                    : t("Switch to Audio-Only Mode", "অডিও/রেডিও মোড (ডাটা সেভ করুন)")
+                }
+                className={`p-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  isRadioMode
+                    ? "bg-purple-600 text-white"
+                    : "text-gray-300 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <Radio className="w-4 h-4" />
+                <span className="hidden md:inline">
+                  {isRadioMode ? t("Video", "ভিডিও") : t("Audio Only", "রেডিও মোড")}
+                </span>
+              </button>
+            </div>
+
+            {/* Right Controls: Quality, Source Selector, PiP, Cinema, Fullscreen */}
+            <div className="flex items-center gap-2">
+              {/* Source Selector Dropdown */}
+              <div className="relative group/src">
+                <select
+                  value={currentSource.id}
+                  onChange={(e) => handleManualSourceSelect(e.target.value)}
+                  className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:border-rose-500 hover:bg-white/10 cursor-pointer appearance-none pr-6"
+                >
+                  {currentChannel.sources.map((src) => (
+                    <option key={src.id} value={src.id} className="bg-gray-900 text-white">
+                      {src.name}
+                    </option>
+                  ))}
+                </select>
+                <Layers className="w-3 h-3 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
+              {/* Quality Selector (if multiple HLS levels) */}
+              {availableQualities.length > 0 && currentSource.type !== "youtube" && (
+                <select
+                  value={selectedQuality}
+                  onChange={(e) => handleQualityChange(parseInt(e.target.value))}
+                  className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2 py-1 text-xs font-medium focus:outline-none hover:bg-white/10 cursor-pointer"
+                >
+                  <option value={-1} className="bg-gray-900 text-white">
+                    Auto
+                  </option>
+                  {availableQualities.map((q) => (
+                    <option key={q.id} value={q.id} className="bg-gray-900 text-white">
+                      {q.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {/* Stats for nerds */}
+              <button
+                onClick={() => setIsStatsOpen((prev) => !prev)}
+                title={t("Stream Diagnostic Stats", "স্ট্রিম তথ্য")}
+                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors hidden sm:block"
+              >
+                <Activity className="w-4 h-4" />
+              </button>
+
+              {/* Cinema Mode */}
+              <button
+                onClick={() => setIsCinemaMode((prev) => !prev)}
+                title={
+                  isCinemaMode
+                    ? t("Exit Cinema Mode (C)", "সিনেমা মোড বন্ধ")
+                    : t("Cinema Mode (C)", "সিনেমা মোড")
+                }
+                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors hidden sm:block"
+              >
+                <Monitor className="w-4 h-4" />
+              </button>
+
+              {/* Picture-in-Picture */}
+              {currentSource.type !== "youtube" && (
+                <button
+                  onClick={togglePiP}
+                  title={t("Picture-in-Picture (P)", "পিকচার-ইন-পিকচার")}
+                  className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors hidden sm:block"
+                >
+                  <PictureInPicture2 className="w-4 h-4" />
+                </button>
+              )}
+
+              {/* Fullscreen */}
+              <button
+                onClick={toggleFullscreen}
+                title={t("Fullscreen (F)", "ফুলস্ক্রিন (F)")}
+                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+              >
+                {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

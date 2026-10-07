@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="50%" stop-color="#1e1124" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+
+    <!-- Crimson Rose Brand Glow -->
+    <linearGradient id="roseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fb7185" />
+      <stop offset="40%" stop-color="#f43f5e" />
+      <stop offset="100%" stop-color="#e11d48" />
+    </linearGradient>
+
+    <!-- Screen Bezel Metallic Gradient -->
+    <linearGradient id="bezelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <!-- Screen Display Gradient -->
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0f1d" />
+      <stop offset="100%" stop-color="#05070f" />
+    </linearGradient>
+
+    <!-- Vibrant Play Button Gradient -->
+    <linearGradient id="playGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff0055" />
+      <stop offset="100%" stop-color="#ff3366" />
+    </linearGradient>
+
+    <!-- Outer Ambient Glow Filter -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Live Dot Glow -->
+    <filter id="redGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Base with Rose Border Glow -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)" stroke="#f43f5e" stroke-width="8" stroke-opacity="0.3" />
+
+  <!-- Inner Ambient Glow Effect -->
+  <circle cx="256" cy="256" r="180" fill="#f43f5e" opacity="0.12" filter="url(#glow)" />
+
+  <!-- Antenna Antlers (Classic & Modern Touch) -->
+  <path d="M190 120 L256 170 L322 120" stroke="url(#roseGrad)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.8" />
+  <circle cx="190" cy="120" r="10" fill="#fb7185" />
+  <circle cx="322" cy="120" r="10" fill="#fb7185" />
+
+  <!-- Television Frame / Monitor Body -->
+  <rect x="76" y="160" width="360" height="250" rx="36" fill="url(#bezelGrad)" stroke="url(#roseGrad)" stroke-width="10" filter="url(#glow)" />
+
+  <!-- Inner TV Screen Glass -->
+  <rect x="94" y="178" width="324" height="214" rx="24" fill="url(#screenGrad)" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.1" />
+
+  <!-- TV Screen Reflection Diagonal Gloss -->
+  <path d="M96 180 L260 180 L140 390 L96 390 Z" fill="#ffffff" opacity="0.04" />
+
+  <!-- Centered Play Icon Symbol (Polished & Vibrant) -->
+  <polygon points="230,230 315,285 230,340" fill="url(#roseGrad)" filter="url(#glow)" />
+
+  <!-- Live Broadcast Red Indicator Dot (Top Right inside Screen) -->
+  <circle cx="390" cy="204" r="8" fill="#ef4444" filter="url(#redGlow)" />
+  <circle cx="390" cy="204" r="14" stroke="#ef4444" stroke-width="2.5" fill="none" opacity="0.6" />
+
+  <!-- TV Stand Base -->
+  <path d="M220 422 L210 448 L302 448 L292 422" fill="#334155" stroke="#1e293b" stroke-width="2" />
+  <rect x="180" y="448" width="152" height="12" rx="6" fill="#475569" />
+</svg>

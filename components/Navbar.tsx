@@ -62,9 +62,9 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full glass-panel border-b border-white/10 px-4 lg:px-8 py-3.5 transition-all">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         {/* Brand Logo & Name */}
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 via-red-600 to-emerald-600 p-[1.5px] shadow-lg shadow-rose-950/40">
             <div className="w-full h-full bg-[#0d131f] rounded-[10px] flex items-center justify-center">
               <Tv className="w-5 h-5 text-rose-500" />
@@ -92,7 +92,7 @@ export function Navbar() {
         </div>
 
         {/* Center Search Bar */}
-        <div className="flex-1 max-w-md hidden md:block">
+        <div className="hidden min-w-0 max-w-md flex-1 md:block">
           <div className="relative group">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-rose-400 transition-colors" />
             <input
@@ -122,7 +122,7 @@ export function Navbar() {
         </div>
 
         {/* Action Controls & Utilities */}
-        <div className="flex items-center gap-2">
+        <div className="flex w-full min-w-0 items-center justify-between gap-1 sm:w-auto sm:justify-end sm:gap-2">
           {/* Favorites filter toggle */}
           <button
             onClick={() => {
@@ -146,7 +146,7 @@ export function Navbar() {
                   : "text-gray-400"
               }`}
             />
-            <span className="hidden sm:inline">{t("Favorites", "প্রিয়")}</span>
+            <span className="hidden md:inline">{t("Favorites", "প্রিয়")}</span>
             {favorites.length > 0 && (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/30 text-amber-300 font-semibold">
                 {favorites.length}
@@ -165,7 +165,7 @@ export function Navbar() {
             }`}
           >
             <Grid className="w-4 h-4" />
-            <span className="hidden sm:inline">
+            <span className="hidden md:inline">
               {isMultiView ? t("Solo View", "একক ভিউ") : t("Multi-View", "মাল্টি-ভিউ")}
             </span>
           </button>
@@ -251,4 +251,3 @@ export function Navbar() {
     </header>
   );
 }
-

@@ -53,6 +53,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[#090d16] text-gray-100">
         {children}
+        <Analytics />
       </body>
     </html>
   );

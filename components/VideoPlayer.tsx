@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { AudioVisualizer } from "./AudioVisualizer";
 
+type StreamStatus = "connecting" | "switching" | "live" | "player-ready" | "offline";
+
 export function VideoPlayer() {
   const {
     currentChannel,
@@ -52,6 +54,8 @@ export function VideoPlayer() {
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<StreamStatus>("connecting");
+  const [sourceRetryToken, setSourceRetryToken] = useState(0);
   const [showControls, setShowControls] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isCssFullscreen, setIsCssFullscreen] = useState<boolean>(false);
@@ -65,6 +69,10 @@ export function VideoPlayer() {
   const lastChannelIdRef = useRef<string>(currentChannel.id);
   const failedSourceIdsRef = useRef<Set<string>>(new Set());
   const streamTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const stallTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const failoverRef = useRef<(() => boolean) | null>(null);
+  const autoFailoverPendingRef = useRef(false);
+  const youtubeFrameReadyRef = useRef(false);
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -87,11 +95,15 @@ export function VideoPlayer() {
   // Initialize and attach HLS stream
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video && currentSource.type !== "youtube") return;
 
     if (streamTimeoutRef.current) {
       clearTimeout(streamTimeoutRef.current);
       streamTimeoutRef.current = null;
+    }
+    if (stallTimeoutRef.current) {
+      clearTimeout(stallTimeoutRef.current);
+      stallTimeoutRef.current = null;
     }
 
     // Reset state on channel or source change
@@ -99,11 +111,15 @@ export function VideoPlayer() {
     setStreamError(null);
     setAvailableQualities([]);
     setSelectedQuality(-1);
+    setStreamStatus(autoFailoverPendingRef.current ? "switching" : "connecting");
+    autoFailoverPendingRef.current = false;
+    youtubeFrameReadyRef.current = false;
 
     if (lastChannelIdRef.current !== currentChannel.id) {
       lastChannelIdRef.current = currentChannel.id;
       retryCountRef.current = 0;
       failedSourceIdsRef.current.clear();
+      setStreamStatus("connecting");
     }
 
     if (hlsRef.current) {
@@ -111,8 +127,11 @@ export function VideoPlayer() {
       hlsRef.current = null;
     }
 
+    let failoverTriggered = false;
     // Helper to find and switch to the next untried source for this channel
     const switchNextSource = () => {
+      if (failoverTriggered) return true;
+      failoverTriggered = true;
       failedSourceIdsRef.current.add(currentSource.id);
       const sources = currentChannel.sources;
       const currentIndex = sources.findIndex((s) => s.id === currentSource.id);
@@ -128,6 +147,7 @@ export function VideoPlayer() {
 
       if (nextSource) {
         console.log(`[Player] Auto-failover: "${currentSource.name}" failed, switching to "${nextSource.name}"`);
+        autoFailoverPendingRef.current = true;
         if (hlsRef.current) {
           hlsRef.current.destroy();
           hlsRef.current = null;
@@ -136,15 +156,30 @@ export function VideoPlayer() {
           clearTimeout(streamTimeoutRef.current);
           streamTimeoutRef.current = null;
         }
+        if (stallTimeoutRef.current) {
+          clearTimeout(stallTimeoutRef.current);
+          stallTimeoutRef.current = null;
+        }
         setIsLoading(true);
         setStreamError(null);
+        setStreamStatus("switching");
         setCurrentSourceId(nextSource.id);
         return true;
       }
       return false;
     };
+    failoverRef.current = switchNextSource;
 
     let hasStartedPlayback = false;
+    const setOffline = (message: string) => {
+      setStreamError(message);
+      setStreamStatus("offline");
+      setIsLoading(false);
+      if (stallTimeoutRef.current) {
+        clearTimeout(stallTimeoutRef.current);
+        stallTimeoutRef.current = null;
+      }
+    };
 
     // When media starts playing successfully, clear timeouts and stay on this source
     const handlePlaybackSuccess = () => {
@@ -153,8 +188,13 @@ export function VideoPlayer() {
         clearTimeout(streamTimeoutRef.current);
         streamTimeoutRef.current = null;
       }
+      if (stallTimeoutRef.current) {
+        clearTimeout(stallTimeoutRef.current);
+        stallTimeoutRef.current = null;
+      }
       setIsLoading(false);
       setStreamError(null);
+      setStreamStatus("live");
       retryCountRef.current = 0;
     };
 
@@ -162,34 +202,68 @@ export function VideoPlayer() {
       setIsLoading(false);
     };
 
-    video.addEventListener("playing", handlePlaybackSuccess);
-    video.addEventListener("loadeddata", handleLoadedData);
+    const handleStalledPlayback = () => {
+      if (!video || !hasStartedPlayback) return;
+      if (stallTimeoutRef.current) clearTimeout(stallTimeoutRef.current);
+      stallTimeoutRef.current = setTimeout(() => {
+        if (!video) return;
+        if (video.paused || video.readyState >= 3) return;
+        const switched = switchNextSource();
+        if (!switched) {
+          setOffline(
+            tRef.current(
+              "Playback stalled. Please try another source.",
+              "স্ট্রিম আটকে গেছে। অনুগ্রহ করে অন্য source চেষ্টা করুন।"
+            )
+          );
+        }
+      }, 12000);
+    };
 
-    // If source is YouTube, we render the YouTube embed iframe instead
-    if (currentSource.type === "youtube") {
-      setIsLoading(false);
-      return () => {
-        video.removeEventListener("playing", handlePlaybackSuccess);
-        video.removeEventListener("loadeddata", handleLoadedData);
-      };
+    if (video) {
+      video.addEventListener("playing", handlePlaybackSuccess);
+      video.addEventListener("loadeddata", handleLoadedData);
+      video.addEventListener("waiting", handleStalledPlayback);
+      video.addEventListener("stalled", handleStalledPlayback);
     }
 
-    // Move to the next source if playback has not started within seven seconds.
     streamTimeoutRef.current = setTimeout(() => {
-      if (!hasStartedPlayback) {
+      if (!hasStartedPlayback && !youtubeFrameReadyRef.current) {
         console.warn(`[Player] Connection timeout on "${currentSource.name}". Attempting next source...`);
         const switched = switchNextSource();
         if (!switched) {
-          setStreamError(
+          setOffline(
             tRef.current(
               "All stream servers are currently unreachable. Please try again.",
               "কোনো সার্ভার থেকেই স্ট্রিম চালানো সম্ভব হয়নি। অনুগ্রহ করে বিকল্প সার্ভার চেষ্টা করুন।"
             )
           );
-          setIsLoading(false);
         }
       }
-    }, 7000);
+    }, currentSource.type === "youtube" ? 15000 : 12000);
+
+    // If source is YouTube, we render the YouTube embed iframe instead
+    if (currentSource.type === "youtube") {
+      return () => {
+        if (streamTimeoutRef.current) {
+          clearTimeout(streamTimeoutRef.current);
+          streamTimeoutRef.current = null;
+        }
+        if (stallTimeoutRef.current) {
+          clearTimeout(stallTimeoutRef.current);
+          stallTimeoutRef.current = null;
+        }
+        failoverRef.current = null;
+        if (video) {
+          video.removeEventListener("playing", handlePlaybackSuccess);
+          video.removeEventListener("loadeddata", handleLoadedData);
+          video.removeEventListener("waiting", handleStalledPlayback);
+          video.removeEventListener("stalled", handleStalledPlayback);
+        }
+      };
+    }
+
+    if (!video) return;
 
     // Ensure HLS stream passes through our Next.js proxy to avoid CORS/mixed-content blocks
     const streamUrl = currentSource.url?.startsWith("/api/proxy")
@@ -200,12 +274,22 @@ export function VideoPlayer() {
 
     if (!streamUrl) {
       if (!switchNextSource()) {
-        setStreamError("Stream URL unavailable");
-        setIsLoading(false);
+        setOffline("Stream URL unavailable");
       }
       return () => {
+        if (streamTimeoutRef.current) {
+          clearTimeout(streamTimeoutRef.current);
+          streamTimeoutRef.current = null;
+        }
+        if (stallTimeoutRef.current) {
+          clearTimeout(stallTimeoutRef.current);
+          stallTimeoutRef.current = null;
+        }
+        failoverRef.current = null;
         video.removeEventListener("playing", handlePlaybackSuccess);
         video.removeEventListener("loadeddata", handleLoadedData);
+        video.removeEventListener("waiting", handleStalledPlayback);
+        video.removeEventListener("stalled", handleStalledPlayback);
       };
     }
 
@@ -268,13 +352,12 @@ export function VideoPlayer() {
                 const switched = switchNextSource();
                 if (!switched) {
                   hls.destroy();
-                  setStreamError(
+                  setOffline(
                     tRef.current(
                       "Unable to connect to stream server. Please try alternative source.",
                       "স্ট্রিম সার্ভারের সাথে সংযোগ স্থাপন করা সম্ভব হয়নি। বিকল্প সার্ভার চেষ্টা করুন।"
                     )
                   );
-                  setIsLoading(false);
                 }
               }
               break;
@@ -285,13 +368,12 @@ export function VideoPlayer() {
               const switched = switchNextSource();
               if (!switched) {
                 hls.destroy();
-                setStreamError(
+                setOffline(
                   tRef.current(
                     "Playback error. Please try alternative source.",
                     "প্লেব্যাক ত্রুটি। অনুগ্রহ করে বিকল্প সার্ভার নির্বাচন করুন।"
                   )
                 );
-                setIsLoading(false);
               }
               break;
             }
@@ -301,25 +383,46 @@ export function VideoPlayer() {
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       // Native Safari HLS
       video.src = streamUrl;
-      video.addEventListener("loadedmetadata", () => {
+      const handleNativeLoadedMetadata = () => {
         setIsLoading(false);
         video.muted = false;
         video.volume = 1.0;
         if (isPlaying) video.play().catch(() => {});
-      });
-      video.addEventListener("error", () => {
+      };
+      const handleNativeError = () => {
         const switched = switchNextSource();
         if (!switched) {
-          setIsLoading(false);
-          setStreamError(
+          setOffline(
             tRef.current("Stream playback error in browser.", "ব্রাউজারে স্ট্রিম চালাতে ত্রুটি হয়েছে।")
           );
         }
-      });
+      };
+      video.addEventListener("loadedmetadata", handleNativeLoadedMetadata);
+      video.addEventListener("error", handleNativeError);
+      return () => {
+        if (streamTimeoutRef.current) {
+          clearTimeout(streamTimeoutRef.current);
+          streamTimeoutRef.current = null;
+        }
+        if (stallTimeoutRef.current) {
+          clearTimeout(stallTimeoutRef.current);
+          stallTimeoutRef.current = null;
+        }
+        failoverRef.current = null;
+        video.removeEventListener("playing", handlePlaybackSuccess);
+        video.removeEventListener("loadeddata", handleLoadedData);
+        video.removeEventListener("waiting", handleStalledPlayback);
+        video.removeEventListener("stalled", handleStalledPlayback);
+        video.removeEventListener("loadedmetadata", handleNativeLoadedMetadata);
+        video.removeEventListener("error", handleNativeError);
+        if (hlsRef.current) {
+          hlsRef.current.destroy();
+          hlsRef.current = null;
+        }
+      };
     } else {
       if (!switchNextSource()) {
-        setStreamError("HLS playback not supported on this browser.");
-        setIsLoading(false);
+        setOffline("HLS playback not supported on this browser.");
       }
     }
 
@@ -328,14 +431,21 @@ export function VideoPlayer() {
         clearTimeout(streamTimeoutRef.current);
         streamTimeoutRef.current = null;
       }
+      if (stallTimeoutRef.current) {
+        clearTimeout(stallTimeoutRef.current);
+        stallTimeoutRef.current = null;
+      }
+      failoverRef.current = null;
       video.removeEventListener("playing", handlePlaybackSuccess);
       video.removeEventListener("loadeddata", handleLoadedData);
+      video.removeEventListener("waiting", handleStalledPlayback);
+      video.removeEventListener("stalled", handleStalledPlayback);
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
     };
-  }, [currentSource.id, currentSource.url, currentSource.type]);
+  }, [currentSource.id, currentSource.url, currentSource.type, sourceRetryToken]);
 
   // Sync play/pause with state
   useEffect(() => {
@@ -643,7 +753,37 @@ export function VideoPlayer() {
 
   const handleManualSourceSelect = (sourceId: string) => {
     failedSourceIdsRef.current.clear();
+    autoFailoverPendingRef.current = false;
+    setIsLoading(true);
+    setStreamError(null);
+    setStreamStatus("connecting");
     setCurrentSourceId(sourceId);
+    setSourceRetryToken((token) => token + 1);
+  };
+
+  const handleYoutubeFrameLoad = () => {
+    youtubeFrameReadyRef.current = true;
+    if (streamTimeoutRef.current) {
+      clearTimeout(streamTimeoutRef.current);
+      streamTimeoutRef.current = null;
+    }
+    setIsLoading(false);
+    setStreamError(null);
+    setStreamStatus("player-ready");
+  };
+
+  const handleYoutubeFrameError = () => {
+    const switched = failoverRef.current?.() ?? false;
+    if (!switched) {
+      setStreamError(
+        tRef.current(
+          "Unable to load the YouTube player. Please try another source.",
+          "YouTube প্লেয়ার লোড করা যায়নি। অন্য source চেষ্টা করুন।"
+        )
+      );
+      setStreamStatus("offline");
+      setIsLoading(false);
+    }
   };
 
   // Mobile & Touch interaction handler
@@ -672,6 +812,35 @@ export function VideoPlayer() {
     e.preventDefault();
     toggleFullscreen();
   };
+
+  const visibleStreamStatus =
+    streamError || streamStatus === "offline"
+      ? "offline"
+      : streamStatus === "live" && !isPlaying
+      ? "paused"
+      : streamStatus;
+  const streamStatusLabel =
+    visibleStreamStatus === "live"
+      ? t("LIVE", "সরাসরি")
+      : visibleStreamStatus === "switching"
+      ? t("TRYING BACKUP", "বিকল্প উৎস চেষ্টা হচ্ছে")
+      : visibleStreamStatus === "offline"
+      ? t("OFFLINE", "অফলাইন")
+      : visibleStreamStatus === "paused"
+      ? t("PAUSED", "বিরতি")
+      : visibleStreamStatus === "player-ready"
+      ? t("PLAYER READY", "প্লেয়ার প্রস্তুত")
+      : t("CONNECTING", "সংযোগ হচ্ছে");
+  const streamStatusDotClass =
+    visibleStreamStatus === "live"
+      ? "bg-emerald-500"
+      : visibleStreamStatus === "offline"
+      ? "bg-rose-500"
+      : visibleStreamStatus === "paused"
+      ? "bg-gray-400"
+      : visibleStreamStatus === "player-ready"
+      ? "bg-sky-400"
+      : "bg-amber-400 animate-pulse";
 
   return (
     <div
@@ -714,6 +883,7 @@ export function VideoPlayer() {
           /* Official YouTube 24/7 Live Stream Embed */
           <div className="w-full h-full relative">
             <iframe
+              key={currentSource.id}
               src={
                 currentSource.channelId
                   ? `https://www.youtube.com/embed/live_stream?channel=${currentSource.channelId}&autoplay=1&mute=${isMuted ? 1 : 0}&rel=0&playsinline=1&modestbranding=1`
@@ -724,6 +894,8 @@ export function VideoPlayer() {
               title={`${currentChannel.name} Live`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
+              onLoad={handleYoutubeFrameLoad}
+              onError={handleYoutubeFrameError}
               className="w-full h-full border-0 absolute inset-0"
             />
           </div>
@@ -740,7 +912,7 @@ export function VideoPlayer() {
         )}
 
         {/* Loading Spinner */}
-        {isLoading && currentSource.type !== "youtube" && (
+        {isLoading && (
           <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-3 backdrop-blur-sm z-20 pointer-events-none">
             <div className="relative w-14 h-14">
               <div
@@ -750,7 +922,9 @@ export function VideoPlayer() {
               <Tv className="w-6 h-6 text-white absolute inset-0 m-auto" />
             </div>
             <p className="text-sm font-semibold text-gray-200">
-              {t("Connecting to Live Broadcast...", "লাইভ সম্প্রচারে যুক্ত হচ্ছে...")}
+              {streamStatus === "switching"
+                ? t("Trying another stream source...", "অন্য stream source চেষ্টা হচ্ছে...")
+                : t("Connecting to Live Broadcast...", "লাইভ সম্প্রচারে যুক্ত হচ্ছে...")}
             </p>
             <p className="text-xs text-gray-400 font-mono">
               {currentChannel.name} • {currentSource.name}
@@ -782,7 +956,9 @@ export function VideoPlayer() {
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>
-                    {t("Switch to", "যান:")} {src.name}
+                    {src.id === currentSource.id
+                      ? `${t("Retry", "আবার চেষ্টা করুন")}: ${src.name}`
+                      : `${t("Switch to", "যান:")} ${src.name}`}
                   </span>
                 </button>
               ))}
@@ -797,13 +973,19 @@ export function VideoPlayer() {
           }`}
         >
           {/* Channel Name & Live Badge */}
-          <div className="flex items-center gap-2.5 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 pointer-events-auto">
+          <div
+            role="status"
+            aria-live="polite"
+            title={currentSource.name}
+            className="flex items-center gap-2.5 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 pointer-events-auto"
+          >
             <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
+              <span
+                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${streamStatusDotClass}`}
+              />
             </span>
             <span className="text-xs font-bold uppercase tracking-wider text-white">
-              {t("LIVE", "সরাসরি")}
+              {streamStatusLabel}
             </span>
             <span className="text-white/40">|</span>
             <span className="text-xs font-bold text-gray-200">

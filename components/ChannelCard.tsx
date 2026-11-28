@@ -9,10 +9,11 @@ import { getCurrentEpgShow, useCurrentTime } from "@/lib/epg";
 
 interface ChannelCardProps {
   channel: Channel;
+  onSelect: (channel: Channel) => void;
 }
 
-export function ChannelCard({ channel }: ChannelCardProps) {
-  const { currentChannel, setCurrentChannel, isFavorite, toggleFavorite, lang, t } = useApp();
+export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
+  const { currentChannel, isFavorite, toggleFavorite, lang, t } = useApp();
   const [imgError, setImgError] = useState(false);
   const now = useCurrentTime(30000);
 
@@ -21,7 +22,7 @@ export function ChannelCard({ channel }: ChannelCardProps) {
 
   return (
     <div
-      onClick={() => setCurrentChannel(channel)}
+      onClick={() => onSelect(channel)}
       className={`group relative rounded-2xl p-3 sm:p-3.5 transition-all duration-300 cursor-pointer flex flex-col justify-between border ${
         isCurrent
           ? "bg-white/[0.09] border-rose-500/80 shadow-2xl shadow-rose-950/40 ring-2 ring-rose-500/50 scale-[1.01]"

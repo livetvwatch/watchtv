@@ -1562,6 +1562,30 @@ export const CHANNELS: Channel[] = [
     ],
   },
   {
+    id: "ddurdu",
+    name: "DD Urdu",
+    nameBn: "ডিডি উর্দু",
+    category: "entertainment",
+    country: "IN",
+    logo: "",
+    description: "Prasar Bharati's 24/7 Urdu infotainment channel featuring drama, music, poetry and culture.",
+    descriptionBn: "দূরদর্শনের ২৪ ঘণ্টার উর্দু বিনোদন চ্যানেল—নাটক, সঙ্গীত, কবিতা ও সংস্কৃতি।",
+    badge: "OFFICIAL LIVE",
+    themeColor: "#0D9488",
+    defaultSourceId: "ddurdu-live",
+    tags: ["dd", "urdu", "entertainment", "drama", "music", "poetry", "india"],
+    sources: [
+      {
+        id: "ddurdu-live",
+        name: "DD Urdu Official Live",
+        type: "youtube",
+        channelId: "UCu9Fj9QRAg26ZY9DhF8HSrQ",
+        isPrimary: true,
+      },
+    ],
+    epg: [],
+  },
+  {
     id: "ddsports",
     name: "DD Sports",
     nameBn: "ডিডি স্পোর্টস",
@@ -1613,6 +1637,30 @@ export const CHANNELS: Channel[] = [
         descriptionEn: "Comprehensive global sports news and game recaps.",
       },
     ],
+  },
+  {
+    id: "hockeyindia",
+    name: "Hockey India",
+    nameBn: "হকি ইন্ডিয়া",
+    category: "sports",
+    country: "IN",
+    logo: "",
+    description: "Official Hockey India match coverage, tournaments and event streams when live.",
+    descriptionBn: "হকি ইন্ডিয়ার অফিসিয়াল ম্যাচ, টুর্নামেন্ট ও সরাসরি ইভেন্ট সম্প্রচার।",
+    badge: "LIVE EVENTS",
+    themeColor: "#16A34A",
+    defaultSourceId: "hockeyindia-live",
+    tags: ["hockey", "sports", "india", "tournament", "live"],
+    sources: [
+      {
+        id: "hockeyindia-live",
+        name: "Hockey India Media Live",
+        type: "youtube",
+        channelId: "UCzjjk4TRRHB5I47k2rn_TNQ",
+        isPrimary: true,
+      },
+    ],
+    epg: [],
   },
   {
     id: "ddnews",
@@ -2037,6 +2085,54 @@ export const CHANNELS: Channel[] = [
     ],
   },
   {
+    id: "the-movie-club",
+    name: "The Movie Club",
+    nameBn: "দ্য মুভি ক্লাব",
+    category: "movies",
+    country: "IN",
+    logo: "",
+    description: "Free movie programming carried on Samsung TV Plus.",
+    descriptionBn: "Samsung TV Plus-এ সম্প্রচারিত বিনামূল্যের সিনেমা চ্যানেল।",
+    badge: "FREE MOVIES",
+    themeColor: "#B91C1C",
+    defaultSourceId: "movieclub-samsung",
+    tags: ["movies", "cinema", "films", "samsung", "india"],
+    sources: [
+      {
+        id: "movieclub-samsung",
+        name: "Samsung TV Plus (HLS)",
+        type: "proxy",
+        url: "https://sis-global.prod.samsungtv.plus/v1/tvpprd/sc-mp2ar4ca425xo.m3u8",
+        isPrimary: true,
+      },
+    ],
+    epg: [],
+  },
+  {
+    id: "yrf-music",
+    name: "YRF Music",
+    nameBn: "ওয়াইআরএফ মিউজিক",
+    category: "music",
+    country: "IN",
+    logo: "",
+    description: "Yash Raj Films music channel distributed via Xiaomi TV+.",
+    descriptionBn: "Xiaomi TV+-এ সম্প্রচারিত যশ রাজ ফিল্মসের সঙ্গীত চ্যানেল।",
+    badge: "BOLLYWOOD MUSIC",
+    themeColor: "#D97706",
+    defaultSourceId: "yrf-xiaomi",
+    tags: ["yrf", "music", "bollywood", "hindi", "songs", "india"],
+    sources: [
+      {
+        id: "yrf-xiaomi",
+        name: "Xiaomi TV+ / Amagi (HLS)",
+        type: "proxy",
+        url: "https://cdn-uw2-prod.tsv2.amagi.tv/linear/amg01412-xiaomiasia-yrfmusic-xiaomi/playlist.m3u8",
+        isPrimary: true,
+      },
+    ],
+    epg: [],
+  },
+  {
     id: "aasthabhajan",
     name: "Aastha Bhajan",
     nameBn: "আস্থা ভজন (Aastha)",
@@ -2322,10 +2418,16 @@ export const CHANNELS: Channel[] = [
     sources: [
       {
         id: "sa-hls",
-        name: "Sony CDN (HLS 1080p)",
+        name: "Sony Aath CDN (HLS 720p)",
         type: "proxy",
-        url: "https://cloudplay-sonyliv.pages.dev/aath.m3u8",
+        url: "https://drk6xq0vhn.gpcdn.net/hls/sony_c1kn7tv9qm3lx5w_720/index.m3u8",
         isPrimary: true,
+      },
+      {
+        id: "sa-backup",
+        name: "Sony Aath Backup (HLS)",
+        type: "proxy",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/62.m3u8",
       },
     ],
     epg: [
@@ -2363,9 +2465,9 @@ export const CHANNELS: Channel[] = [
     sources: [
       {
         id: "ten1-stream",
-        name: "Sony Sports Ten 1 Live Stream",
+        name: "Sony Sports Ten 1 HD (Server 1)",
         type: "proxy",
-        url: "http://103.151.60.162:2122/play/a01c/index.m3u8",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/12.m3u8",
         isPrimary: true,
       },
       {
@@ -2411,10 +2513,16 @@ export const CHANNELS: Channel[] = [
     sources: [
       {
         id: "ten2-stream",
-        name: "Sony Sports Ten 2 Live Stream",
+        name: "Sony Sports Ten 2 HD (Server 1)",
         type: "proxy",
-        url: "http://103.151.60.162:2122/play/a01b/index.m3u8",
+        url: "http://103.114.11.37:8081/Sony-sports-2/index.m3u8?token=scn",
         isPrimary: true,
+      },
+      {
+        id: "ten2-backup",
+        name: "Sony Sports Ten 2 HD (Server 2)",
+        type: "proxy",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/13.m3u8",
       },
       {
         id: "ten2-yt",
@@ -2450,10 +2558,22 @@ export const CHANNELS: Channel[] = [
     sources: [
       {
         id: "ten3-stream",
-        name: "Sony Sports Ten 3 Hindi Live",
+        name: "Sony Sports Ten 3 HD (Server 1)",
         type: "proxy",
-        url: "http://103.151.60.162:2122/play/a01t/index.m3u8",
+        url: "http://103.114.11.37:8081/Sony-sports-3/index.m3u8?token=scn",
         isPrimary: true,
+      },
+      {
+        id: "ten3-cdn",
+        name: "Sony Sports Ten 3 CDN (HLS)",
+        type: "proxy",
+        url: "https://r2.amml.in/sony-ten-3-hd/live.m3u8",
+      },
+      {
+        id: "ten3-backup",
+        name: "Sony Sports Ten 3 (Server 3)",
+        type: "proxy",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/14.m3u8",
       },
       {
         id: "ten3-yt",
@@ -2489,9 +2609,9 @@ export const CHANNELS: Channel[] = [
     sources: [
       {
         id: "ten5-stream",
-        name: "Sony Sports Ten 5 Live Stream",
+        name: "Sony Sports Ten 5 HD (Server 1)",
         type: "proxy",
-        url: "http://103.151.60.162:2122/play/a028/index.m3u8",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/15.m3u8",
         isPrimary: true,
       },
       {
@@ -2513,6 +2633,45 @@ export const CHANNELS: Channel[] = [
     ],
   },
   {
+    id: "starsports1",
+    name: "Star Sports 1 HD",
+    nameBn: "স্টার স্পোর্টস ১ এইচডি",
+    category: "sports",
+    country: "IN",
+    logo: "/logos/starsports1.svg",
+    description: "Flagship Indian cricket channel featuring ICC World Cup, IPL, Asia Cup and bilateral series.",
+    descriptionBn: "আইসিসি বিশ্বকাপ, আইপিএল, এশিয়া কাপ ও ভারতের আন্তর্জাতিক ক্রিকেট ম্যাচ সরাসরি।",
+    badge: "CRICKET HD",
+    themeColor: "#2563EB",
+    defaultSourceId: "star1-stream",
+    tags: ["star", "sports", "star sports 1", "cricket", "ipl", "icc"],
+    sources: [
+      {
+        id: "star1-stream",
+        name: "Star Sports 1 HD (1080p)",
+        type: "proxy",
+        url: "http://103.114.11.37:8081/Star-sports-1/index.m3u8?token=scn",
+        isPrimary: true,
+      },
+      {
+        id: "star1-yt",
+        name: "Star Sports India Official Live",
+        type: "youtube",
+        channelId: "UCmqfX0S3x0I3uwLkPdpX03w",
+      },
+    ],
+    epg: [
+      {
+        title: "লাইভ আন্তর্জাতিক ক্রিকেট",
+        titleEn: "Live International Cricket",
+        startTime: "14:00",
+        endTime: "22:00",
+        description: "আইসিসি ও আন্তর্জাতিক ক্রিকেট ম্যাচ সরাসরি সম্প্রচার।",
+        descriptionEn: "Live ICC and international cricket match coverage.",
+      },
+    ],
+  },
+  {
     id: "starsports2",
     name: "Star Sports 2",
     nameBn: "স্টার স্পোর্টস ২",
@@ -2528,10 +2687,16 @@ export const CHANNELS: Channel[] = [
     sources: [
       {
         id: "star2-stream",
-        name: "Star Sports 2 Live Stream",
+        name: "Star Sports 2 HD (Server 1)",
         type: "proxy",
-        url: "http://103.151.60.162:2122/play/a00w/index.m3u8",
+        url: "http://103.114.11.37:8081/Star-sports-2/index.m3u8?token=scn",
         isPrimary: true,
+      },
+      {
+        id: "star2-backup",
+        name: "Star Sports 2 (Server 2)",
+        type: "proxy",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/6.m3u8",
       },
       {
         id: "star2-yt",
@@ -2568,10 +2733,16 @@ export const CHANNELS: Channel[] = [
     sources: [
       {
         id: "starselect1-stream",
-        name: "Star Sports Select 1 Live Stream",
+        name: "Star Sports Select 1 HD (Server 1)",
         type: "proxy",
-        url: "http://103.151.60.162:2122/play/a026/index.m3u8",
+        url: "http://103.114.11.37:8081/Star-select-1/index.m3u8?token=scn",
         isPrimary: true,
+      },
+      {
+        id: "starselect1-backup",
+        name: "Star Sports Select 1 (Server 2)",
+        type: "proxy",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/7.m3u8",
       },
       {
         id: "starselect1-yt",
@@ -2588,6 +2759,51 @@ export const CHANNELS: Channel[] = [
         endTime: "22:30",
         description: "প্রিমিয়ার লিগের টানটান উত্তেজনার ফুটবল লড়াই।",
         descriptionEn: "Live Premier League match showdown.",
+      },
+    ],
+  },
+  {
+    id: "starsportsselect2",
+    name: "Star Sports Select 2 HD",
+    nameBn: "স্টার স্পোর্টস সিলেক্ট ২",
+    category: "sports",
+    country: "IN",
+    logo: "/logos/starsportsselect2.svg",
+    description: "Live Premier League, Bundesliga, Wimbledon and global sports events in HD.",
+    descriptionBn: "প্রিমিয়ার লিগ ফুটবল, বুন্দেসলিগা, টেনিস ও আন্তর্জাতিক ক্রীড়া সরাসরি।",
+    badge: "EPL & TENNIS",
+    themeColor: "#6D28D9",
+    defaultSourceId: "starselect2-stream",
+    tags: ["star", "sports", "premierleague", "select2", "football", "tennis"],
+    sources: [
+      {
+        id: "starselect2-stream",
+        name: "Star Sports Select 2 HD (Server 1)",
+        type: "proxy",
+        url: "http://103.114.11.37:8081/Star-select-2/index.m3u8?token=scn",
+        isPrimary: true,
+      },
+      {
+        id: "starselect2-backup",
+        name: "Star Sports Select 2 (Server 2)",
+        type: "proxy",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/8.m3u8",
+      },
+      {
+        id: "starselect2-yt",
+        name: "Star Sports Live Stream",
+        type: "youtube",
+        channelId: "UCmqfX0S3x0I3uwLkPdpX03w",
+      },
+    ],
+    epg: [
+      {
+        title: "প্রিমিয়ার লিগ ও আন্তর্জাতিক ফুটবল",
+        titleEn: "Premier League & Football Live",
+        startTime: "20:00",
+        endTime: "22:30",
+        description: "প্রিমিয়ার লিগ ও ইউরোপীয় ফুটবলের সরাসরি সম্প্রচার।",
+        descriptionEn: "Live Premier League and European football coverage.",
       },
     ],
   },
@@ -2609,7 +2825,7 @@ export const CHANNELS: Channel[] = [
         id: "tencricket-stream",
         name: "Ten Cricket 24/7 Stream",
         type: "proxy",
-        url: "http://103.151.60.162:2122/play/a0fj/index.m3u8",
+        url: "http://live.ftpbdlive.com:8080/live/FTPBD-LIVETV/FTPBD-2026/19.m3u8",
         isPrimary: true,
       },
     ],

@@ -287,7 +287,11 @@ function MainDashboard() {
           {filteredChannels.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {filteredChannels.map((channel) => (
-                <ChannelCard key={channel.id} channel={channel} />
+                <ChannelCard
+                  key={channel.id}
+                  channel={channel}
+                  onSelect={setCurrentChannel}
+                />
               ))}
             </div>
           ) : (

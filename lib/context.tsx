@@ -159,6 +159,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsMuted(false);
     setVolume(1.0);
 
+    window.requestAnimationFrame(() => {
+      window.scrollTo({
+        top: 0,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    });
+
     // Update recents
     setRecentChannels((prev) => {
       const filtered = prev.filter((id) => id !== channel.id);

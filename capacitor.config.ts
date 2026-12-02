@@ -5,6 +5,10 @@ const config: CapacitorConfig = {
   appName: "WatchTV",
   webDir: "android-web/out",
   backgroundColor: "#090d16",
+  server: {
+    url: "https://seelivetv.vercel.app",
+    cleartext: true,
+  },
 };
 
 export default config;

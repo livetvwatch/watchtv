@@ -6,9 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "android:icons": "capacitor-assets generate --android --assetPath app --iconBackgroundColor '#090d16'",
+    "android:web": "node scripts/copy-android-assets.mjs && next build android-web",
+    "android:sync": "npm run android:web && cap sync android",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "hls.js": "^1.7.3",
@@ -18,6 +24,8 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

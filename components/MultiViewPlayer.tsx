@@ -4,6 +4,7 @@ import React, { useRef, useEffect } from "react";
 import Hls from "hls.js";
 import { useApp } from "@/lib/context";
 import { CHANNELS } from "@/lib/channels";
+import { getProxyUrl } from "@/lib/proxy-url";
 import { Channel } from "@/lib/types";
 import { Volume2, VolumeX, Maximize2, Tv, RefreshCw } from "lucide-react";
 
@@ -43,11 +44,7 @@ function MiniPlayer({
       return;
     }
 
-    const streamUrl = source.url?.startsWith("/api/proxy")
-      ? source.url
-      : source.url
-      ? `/api/proxy?url=${encodeURIComponent(source.url)}`
-      : null;
+    const streamUrl = source.url ? getProxyUrl(source.url) : null;
     if (!streamUrl) return;
 
     if (Hls.isSupported()) {

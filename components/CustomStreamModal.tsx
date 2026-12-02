@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useApp } from "@/lib/context";
 import { Channel } from "@/lib/types";
+import { getProxyUrl } from "@/lib/proxy-url";
 import { PlusCircle, Link, Play, X, ShieldCheck } from "lucide-react";
 
 export function CustomStreamModal() {
@@ -19,7 +20,7 @@ export function CustomStreamModal() {
 
     const streamUrl = url.trim();
     const finalStreamUrl = useProxy
-      ? `/api/proxy?url=${encodeURIComponent(streamUrl)}`
+      ? getProxyUrl(streamUrl)
       : streamUrl;
 
     const customChannel: Channel = {

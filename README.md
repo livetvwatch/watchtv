@@ -90,6 +90,43 @@ npm start
 
 ---
 
+## 🤖 Android অ্যাপ তৈরি ও রিলিজ
+
+Android সংস্করণটি Capacitor-এর মাধ্যমে তৈরি হয়। অ্যাপের UI Android package-এর ভেতরে থাকে, আর HLS stream proxy `https://seelivetv.vercel.app` backend ব্যবহার করে। তাই Android অ্যাপে stream চালাতে ওই backend অনলাইনে থাকতে হবে।
+
+### প্রয়োজনীয় সফটওয়্যার
+- Node.js ও npm
+- Android Studio এবং Android SDK
+- Android Studio-তে ইনস্টল করা SDK Platform ও Build Tools
+
+### প্রথমবার Android project তৈরি
+```bash
+npm install
+npx cap add android
+```
+
+### Android UI build ও native project sync
+```bash
+npm run android:icons
+npm run android:sync
+```
+
+অন্য HTTPS backend ব্যবহার করতে build-এর সময় `ANDROID_PROXY_BASE_URL` দিন। যেমন:
+```bash
+ANDROID_PROXY_BASE_URL=https://your-domain.example npm run android:sync
+```
+
+Android Studio-তে project খুলতে:
+```bash
+npm run android:open
+```
+
+Android Studio-তে device/emulator-এ পরীক্ষা করুন। Play Store-এর জন্য **Build > Generate Signed Bundle / APK** থেকে signed Android App Bundle (AAB) তৈরি করে Google Play Console-এ upload করুন। Signing key নিরাপদে সংরক্ষণ করুন; release-এ একই key লাগবে।
+
+`android-web/` শুধু Android-এর static UI build; মূল website-এর Next.js server ও `/api/proxy` route আলাদা করেই চলে। ফলে Play Store build-এর আগে Vercel deployment এবং stream proxy endpoint সচল আছে কিনা নিশ্চিত করুন।
+
+---
+
 ## 📁 প্রজেক্ট স্ট্রাকচার (Project Structure)
 
 ```text

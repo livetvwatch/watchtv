@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Hls from "hls.js";
 import { useApp } from "@/lib/context";
+import { getProxyUrl } from "@/lib/proxy-url";
 import {
   Play,
   Pause,
@@ -266,11 +267,7 @@ export function VideoPlayer() {
     if (!video) return;
 
     // Ensure HLS stream passes through our Next.js proxy to avoid CORS/mixed-content blocks
-    const streamUrl = currentSource.url?.startsWith("/api/proxy")
-      ? currentSource.url
-      : currentSource.url
-      ? `/api/proxy?url=${encodeURIComponent(currentSource.url)}`
-      : null;
+    const streamUrl = currentSource.url ? getProxyUrl(currentSource.url) : null;
 
     if (!streamUrl) {
       if (!switchNextSource()) {

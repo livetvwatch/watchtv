@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useApp } from "@/lib/context";
 import { CHANNELS } from "@/lib/channels";
 import { useCurrentTime } from "@/lib/epg";
@@ -19,6 +19,8 @@ import {
   Clock,
   Compass,
   Radio,
+  Menu,
+  X,
 } from "lucide-react";
 
 export function Navbar() {
@@ -43,6 +45,7 @@ export function Navbar() {
     setSelectedCategory,
   } = useApp();
 
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const now = useCurrentTime(15000);
 
   const timeLabel = now
@@ -66,6 +69,18 @@ export function Navbar() {
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const toggleFavorites = () => {
+    setSelectedCategory(selectedCategory === "favorites" ? "all" : "favorites");
+    scrollToSection("channels");
+  };
+
+  const toggleSleepTimer = () => {
+    if (!sleepTimerMinutes) setSleepTimer(30);
+    else if (sleepTimerMinutes === 30) setSleepTimer(60);
+    else if (sleepTimerMinutes === 60) setSleepTimer(120);
+    else setSleepTimer(null);
   };
 
   // Global hotkey '/' to focus search, '?' for shortcuts
@@ -101,7 +116,7 @@ export function Navbar() {
         />
 
         {/* Top Row: Brand and Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           {/* Brand Logo & Name */}
           <button
             type="button"
@@ -134,7 +149,7 @@ export function Navbar() {
           </button>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="hidden items-center gap-1.5 sm:gap-2 md:flex">
             {/* Random / Surprise Channel */}
             <button
               type="button"
@@ -149,10 +164,7 @@ export function Navbar() {
             {/* Favorites Filter */}
             <button
               type="button"
-              onClick={() => {
-                setSelectedCategory(selectedCategory === "favorites" ? "all" : "favorites");
-                scrollToSection("channels");
-              }}
+              onClick={toggleFavorites}
               title={t("Favorites", "প্রিয় চ্যানেল")}
               className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                 selectedCategory === "favorites"
@@ -194,12 +206,7 @@ export function Navbar() {
             <div className="glass-surface hidden sm:flex items-center gap-0.5 p-0.5 rounded-xl">
               <button
                 type="button"
-                onClick={() => {
-                  if (!sleepTimerMinutes) setSleepTimer(30);
-                  else if (sleepTimerMinutes === 30) setSleepTimer(60);
-                  else if (sleepTimerMinutes === 60) setSleepTimer(120);
-                  else setSleepTimer(null);
-                }}
+                onClick={toggleSleepTimer}
                 title={t("Sleep Timer (Auto stop)", "স্লিপ টাইমার")}
                 className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs transition-all cursor-pointer ${
                   sleepTimerMinutes
@@ -250,42 +257,135 @@ export function Navbar() {
               <span>{lang === "bn" ? "EN" : "বাংলা"}</span>
             </button>
           </div>
+
+          <div className="flex items-center gap-1.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setLang(lang === "bn" ? "en" : "bn")}
+              title={t("Switch Language to Bengali", "Switch Language to English")}
+              className="glass-control flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-emerald-100 transition-colors"
+            >
+              <Globe className="h-4 w-4 text-emerald-300" />
+              <span>{lang === "bn" ? "EN" : "বাংলা"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen((open) => !open)}
+              aria-label={isMobileMenuOpen ? t("Close menu", "মেনু বন্ধ করুন") : t("Open menu", "মেনু খুলুন")}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-nav-actions"
+              className="glass-control flex h-10 w-10 items-center justify-center rounded-xl text-white transition-colors"
+            >
+              {isMobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
-        {/* Mobile Quick Actions */}
-        <div className="mt-3 flex items-center justify-end gap-2 md:hidden">
+        <div
+          id="mobile-nav-actions"
+          className={`${isMobileMenuOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-2 border-t border-white/10 pt-3 md:hidden`}
+        >
+          <p className="col-span-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
+            {t("Quick actions", "দ্রুত অপশন")}
+          </p>
           <button
             type="button"
-            onClick={() => setIsStatsOpen(true)}
-            title={t("Stream Info & Stats", "স্ট্রিম তথ্য")}
-            className="sm:hidden glass-control p-1.5 rounded-xl text-emerald-300"
+            onClick={() => {
+              handleShuffleChannel();
+              setIsMobileMenuOpen(false);
+            }}
+            className="glass-control flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-white/90"
           >
-            <Activity className="w-4 h-4" />
+            <Shuffle className="h-4 w-4 shrink-0 text-sky-300" />
+            {t("Random channel", "যেকোনো চ্যানেল")}
           </button>
           <button
             type="button"
-            onClick={() => setIsCustomUrlOpen(true)}
-            title={t("Open Custom Stream URL", "কাস্টম স্ট্রিম লিংক")}
-            className="sm:hidden glass-control p-1.5 rounded-xl text-gray-100"
+            onClick={() => {
+              toggleFavorites();
+              setIsMobileMenuOpen(false);
+            }}
+            className={`glass-control flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold ${
+              selectedCategory === "favorites" ? "text-amber-200" : "text-white/90"
+            }`}
           >
-            <PlusCircle className="w-4 h-4" />
+            <Star className="h-4 w-4 shrink-0 text-amber-300" />
+            {t("Favorites", "প্রিয় চ্যানেল")}
+            {favorites.length > 0 && <span className="ml-auto text-[10px]">{favorites.length}</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsMultiView(!isMultiView);
+              setIsMobileMenuOpen(false);
+            }}
+            className="glass-control flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-white/90"
+          >
+            <Grid className="h-4 w-4 shrink-0 text-rose-300" />
+            {isMultiView ? t("Solo view", "একক ভিউ") : t("Multi-view", "মাল্টি-ভিউ")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              toggleSleepTimer();
+              setIsMobileMenuOpen(false);
+            }}
+            className="glass-control flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-white/90"
+          >
+            <Moon className="h-4 w-4 shrink-0 text-indigo-300" />
+            {sleepTimerMinutes
+              ? t(`Sleep timer · ${sleepTimerMinutes}m`, `স্লিপ টাইমার · ${sleepTimerMinutes}মি`)
+              : t("Sleep timer", "স্লিপ টাইমার")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsStatsOpen(true);
+              setIsMobileMenuOpen(false);
+            }}
+            className="glass-control flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-white/90"
+          >
+            <Activity className="h-4 w-4 shrink-0 text-emerald-300" />
+            {t("Stream stats", "স্ট্রিমের তথ্য")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsCustomUrlOpen(true);
+              setIsMobileMenuOpen(false);
+            }}
+            className="glass-control flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-white/90"
+          >
+            <PlusCircle className="h-4 w-4 shrink-0 text-sky-300" />
+            {t("Custom stream", "কাস্টম স্ট্রিম")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsShortcutsOpen(true);
+              setIsMobileMenuOpen(false);
+            }}
+            className="glass-control col-span-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-white/90"
+          >
+            <HelpCircle className="h-4 w-4 shrink-0 text-white/70" />
+            {t("Keyboard shortcuts", "কীবোর্ড শর্টকাট")}
           </button>
         </div>
 
         {/* Bottom Slim Status Strip */}
-        <div className="mt-3 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/15 pt-2.5 text-xs sm:mt-3">
           {/* Now Playing Indicator + Quick Mute */}
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => scrollToSection("player")}
-              className="flex items-center gap-2 min-w-0 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 transition-colors cursor-pointer"
+              className="flex min-w-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-2.5 py-1 transition-colors hover:bg-white/[0.15]"
             >
               <Radio className="w-3.5 h-3.5 text-rose-400 shrink-0 animate-pulse" />
               <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200 hidden sm:inline shrink-0">
                 {t("On Air", "চলছে")}
               </span>
-              <span className="text-white font-semibold truncate max-w-[160px] sm:max-w-[260px]">
+              <span className="max-w-[120px] truncate font-semibold text-white sm:max-w-[260px]">
                 {lang === "bn" ? currentChannel.nameBn : currentChannel.name}
               </span>
             </button>
@@ -294,7 +394,7 @@ export function Navbar() {
               type="button"
               onClick={() => setIsMuted(!isMuted)}
               title={isMuted ? t("Unmute (M)", "সাউন্ড চালু করুন") : t("Mute (M)", "মিউট করুন")}
-              className={`p-1.5 rounded-full border transition-colors cursor-pointer ${
+              className={`hidden rounded-full border p-1.5 transition-colors md:flex ${
                 isMuted
                   ? "bg-rose-500/25 border-rose-300/40 text-rose-200"
                   : "bg-white/[0.07] hover:bg-white/[0.15] border-white/15 text-gray-200"
@@ -314,10 +414,11 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollToSection("channels")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-gray-100 font-semibold text-[11px] transition-colors cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-2.5 py-1 text-[11px] font-semibold text-gray-100 transition-colors hover:bg-white/[0.16]"
             >
               <Compass className="w-3.5 h-3.5 text-amber-300" />
-              <span>{t("Browse Channels", "সব চ্যানেল দেখুন")}</span>
+              <span className="sm:hidden">{t("Channels", "চ্যানেল")}</span>
+              <span className="hidden sm:inline">{t("Browse Channels", "সব চ্যানেল দেখুন")}</span>
             </button>
           </div>
         </div>

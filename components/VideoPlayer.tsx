@@ -17,6 +17,7 @@ import {
   Layers,
   ChevronLeft,
   ChevronRight,
+  SlidersHorizontal,
 } from "lucide-react";
 
 
@@ -70,6 +71,7 @@ export function VideoPlayer() {
   const [streamStatus, setStreamStatus] = useState<StreamStatus>("connecting");
   const [sourceRetryToken, setSourceRetryToken] = useState(0);
   const [showControls, setShowControls] = useState<boolean>(true);
+  const [showAdvancedControls, setShowAdvancedControls] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isCssFullscreen, setIsCssFullscreen] = useState<boolean>(false);
   const [availableQualities, setAvailableQualities] = useState<
@@ -100,6 +102,7 @@ export function VideoPlayer() {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     controlsTimeoutRef.current = setTimeout(() => {
       setShowControls(false);
+      setShowAdvancedControls(false);
     }, 3500);
   }, []);
 
@@ -783,6 +786,7 @@ export function VideoPlayer() {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     controlsTimeoutRef.current = setTimeout(() => {
       setShowControls(false);
+      setShowAdvancedControls(false);
     }, 4000);
   }, []);
 
@@ -793,6 +797,7 @@ export function VideoPlayer() {
       if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
       controlsTimeoutRef.current = setTimeout(() => {
         setShowControls(false);
+        setShowAdvancedControls(false);
       }, 4000);
       return;
     }
@@ -860,7 +865,10 @@ export function VideoPlayer() {
       <div
         ref={containerRef}
         onMouseMove={handleMouseMove}
-        onMouseLeave={() => setShowControls(false)}
+        onMouseLeave={() => {
+          setShowControls(false);
+          setShowAdvancedControls(false);
+        }}
         onTouchStart={handleTouchInteraction}
         className={`relative w-full bg-black overflow-hidden select-none transition-all duration-300 ${
           isFullscreen || isCssFullscreen
@@ -1001,44 +1009,44 @@ export function VideoPlayer() {
           }`}
         >
           <div className="player-glass-hud flex flex-col gap-2 rounded-[24px] p-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
-            <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
+            <div className="flex min-w-0 items-center justify-between gap-1 sm:justify-start sm:gap-2">
               <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={prevChannel}
-                title={t("Previous Channel (←)", "আগের চ্যানেল (←)")}
-                aria-label={t("Previous channel", "আগের চ্যানেল")}
-                className="player-glass-icon flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              >
-                <ChevronLeft className="h-5 w-5 drop-shadow-sm" />
-              </button>
-              {currentSource.type !== "youtube" && (
                 <button
                   type="button"
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  title={isPlaying ? t("Pause (Space)", "থামান") : t("Play (Space)", "চালান")}
-                  aria-label={isPlaying ? t("Pause playback", "ভিডিও থামান") : t("Resume playback", "ভিডিও চালান")}
-                  className="player-glass-play flex h-10 w-10 items-center justify-center rounded-full text-white transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  onClick={prevChannel}
+                  title={t("Previous Channel (←)", "আগের চ্যানেল (←)")}
+                  aria-label={t("Previous channel", "আগের চ্যানেল")}
+                  className="player-glass-icon hidden h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:flex"
                 >
-                  {isPlaying ? (
-                    <Pause className="h-4 w-4 fill-white" />
-                  ) : (
-                    <Play className="ml-0.5 h-4 w-4 fill-white" />
-                  )}
+                  <ChevronLeft className="h-5 w-5 drop-shadow-sm" />
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={nextChannel}
-                title={t("Next Channel (→)", "পরের চ্যানেল (→)")}
-                aria-label={t("Next channel", "পরের চ্যানেল")}
-                className="player-glass-icon flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              >
-                <ChevronRight className="h-5 w-5 drop-shadow-sm" />
-              </button>
+                {currentSource.type !== "youtube" && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    title={isPlaying ? t("Pause (Space)", "থামান") : t("Play (Space)", "চালান")}
+                    aria-label={isPlaying ? t("Pause playback", "ভিডিও থামান") : t("Resume playback", "ভিডিও চালান")}
+                    className="player-glass-play flex h-10 w-10 items-center justify-center rounded-full text-white transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-4 w-4 fill-white" />
+                    ) : (
+                      <Play className="ml-0.5 h-4 w-4 fill-white" />
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={nextChannel}
+                  title={t("Next Channel (→)", "পরের চ্যানেল (→)")}
+                  aria-label={t("Next channel", "পরের চ্যানেল")}
+                  className="player-glass-icon hidden h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:flex"
+                >
+                  <ChevronRight className="h-5 w-5 drop-shadow-sm" />
+                </button>
               </div>
 
-              <div className="player-glass-chip flex h-10 min-w-0 items-center gap-2 rounded-full px-2.5 transition">
+              <div className="player-glass-chip flex h-10 min-w-0 items-center gap-1 rounded-full px-1.5 transition sm:gap-2 sm:px-2.5">
                 <button
                   type="button"
                   onClick={() => setIsMuted(!isMuted)}
@@ -1064,32 +1072,89 @@ export function VideoPlayer() {
                     setVolume(newVol);
                     setIsMuted(newVol === 0);
                   }}
-                  className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-white/30 accent-rose-400 sm:w-20"
+                  className="h-1 w-12 cursor-pointer appearance-none rounded-full bg-white/30 accent-rose-400 sm:w-20"
                 />
-                <span className="min-w-8 text-right text-[10px] font-semibold tabular-nums text-white/85 drop-shadow-sm">
+                <span className="hidden min-w-8 text-right text-[10px] font-semibold tabular-nums text-white/85 drop-shadow-sm sm:inline">
                   {isMuted ? "0%" : `${Math.round(volume * 100)}%`}
                 </span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowAdvancedControls((visible) => !visible)}
+                aria-label={t("More player controls", "আরও প্লেয়ার কন্ট্রোল")}
+                aria-expanded={showAdvancedControls}
+                aria-controls="player-advanced-controls"
+                className="player-glass-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/90 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:hidden"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label={
+                  isFullscreen || isCssFullscreen
+                    ? t("Exit Fullscreen", "ফুলস্ক্রিন বন্ধ")
+                    : t("Fullscreen", "ফুলস্ক্রিন")
+                }
+                title={
+                  isFullscreen || isCssFullscreen
+                    ? t("Exit Fullscreen (F)", "ফুলস্ক্রিন বন্ধ (F)")
+                    : t("Fullscreen (F)", "ফুলস্ক্রিন (F)")
+                }
+                className="player-glass-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                {isFullscreen || isCssFullscreen ? (
+                  <Minimize className="h-4 w-4 text-rose-200 drop-shadow-sm" />
+                ) : (
+                  <Maximize className="h-4 w-4 drop-shadow-sm" />
+                )}
+              </button>
             </div>
 
-            <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-end">
-              {currentChannel.sources.length > 1 && (
-              <div className="relative min-w-0 flex-1 sm:max-w-48 sm:flex-none">
-                <select
-                  aria-label={t("Stream source", "স্ট্রিম সোর্স")}
-                  title={t("Stream source", "স্ট্রিম সোর্স")}
-                  value={currentSource.id}
-                  onChange={(e) => handleManualSourceSelect(e.target.value)}
-                  className="player-glass-chip h-9 w-full cursor-pointer appearance-none truncate rounded-xl py-0 pl-3 pr-8 text-xs font-medium text-white outline-none transition focus-visible:ring-2 focus-visible:ring-white/60"
+            <div
+              id="player-advanced-controls"
+              className={`${showAdvancedControls ? "flex" : "hidden"} min-w-0 items-center gap-2 sm:flex sm:justify-end`}
+            >
+              <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+                <button
+                  type="button"
+                  onClick={prevChannel}
+                  title={t("Previous Channel", "আগের চ্যানেল")}
+                  aria-label={t("Previous channel", "আগের চ্যানেল")}
+                  className="player-glass-icon flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                 >
-                  {currentChannel.sources.map((src) => (
-                    <option key={src.id} value={src.id} className="bg-slate-900 text-white">
-                      {src.name}
-                    </option>
-                  ))}
-                </select>
-                <Layers className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/75" />
+                  <ChevronLeft className="h-5 w-5 drop-shadow-sm" />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextChannel}
+                  title={t("Next Channel", "পরের চ্যানেল")}
+                  aria-label={t("Next channel", "পরের চ্যানেল")}
+                  className="player-glass-icon flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                >
+                  <ChevronRight className="h-5 w-5 drop-shadow-sm" />
+                </button>
               </div>
+
+              {currentChannel.sources.length > 1 && (
+                <div className="relative min-w-0 flex-1 sm:max-w-48 sm:flex-none">
+                  <select
+                    aria-label={t("Stream source", "স্ট্রিম সোর্স")}
+                    title={t("Stream source", "স্ট্রিম সোর্স")}
+                    value={currentSource.id}
+                    onChange={(e) => handleManualSourceSelect(e.target.value)}
+                    className="player-glass-chip h-9 w-full cursor-pointer appearance-none truncate rounded-xl py-0 pl-3 pr-8 text-xs font-medium text-white outline-none transition focus-visible:ring-2 focus-visible:ring-white/60"
+                  >
+                    {currentChannel.sources.map((src) => (
+                      <option key={src.id} value={src.id} className="bg-slate-900 text-white">
+                        {src.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Layers className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/75" />
+                </div>
               )}
 
               {availableQualities.length > 0 && currentSource.type !== "youtube" && (
@@ -1127,28 +1192,6 @@ export function VideoPlayer() {
                   </select>
                 </label>
               )}
-
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                aria-label={
-                  isFullscreen || isCssFullscreen
-                    ? t("Exit Fullscreen", "ফুলস্ক্রিন বন্ধ")
-                    : t("Fullscreen", "ফুলস্ক্রিন")
-                }
-                title={
-                  isFullscreen || isCssFullscreen
-                    ? t("Exit Fullscreen (F)", "ফুলস্ক্রিন বন্ধ (F)")
-                    : t("Fullscreen (F)", "ফুলস্ক্রিন (F)")
-                }
-                className="player-glass-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              >
-                {isFullscreen || isCssFullscreen ? (
-                  <Minimize className="h-4 w-4 text-rose-200 drop-shadow-sm" />
-                ) : (
-                  <Maximize className="h-4 w-4 drop-shadow-sm" />
-                )}
-              </button>
             </div>
           </div>
         </div>

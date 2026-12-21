@@ -16,7 +16,9 @@
 # next.js
 /.next/
 /out/
-/android-web
+/android-web/.next/
+/android-web/out/
+/android-web/public/
 
 # Android Studio generated files
 android/.gradle/

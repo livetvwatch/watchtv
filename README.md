@@ -1,4 +1,5 @@
-# 📺 BDTV Live (ওয়াচটিভি লাইভ)
+<<<<<<< HEAD
+# 📺 WatchTVLive (ওয়াচটিভি লাইভ)
 
 > **বাংলাদেশ ও ভারতের সকল শীর্ষ টিভি চ্যানেলের ফ্রি অনলাইন লাইভ স্ট্রিমিং প্ল্যাটফর্ম**
 > Free Live Television Streaming Platform for Bangladesh & Indian TV Channels with EPG, Multi-View & Auto-Failover.
@@ -187,3 +188,6 @@ Android app `capacitor.config.ts`-এর `server.url` থেকে web UI নে
 ---
 
 **Made TV lovers worldwide.**
+=======
+# watchtv
+>>>>>>> origin/main

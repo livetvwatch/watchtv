@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
-import { Channel, CategoryId, StreamSource } from "./types";
+import { Channel, CategoryId, EpgProgram, StreamSource } from "./types";
 import { CHANNELS } from "./channels";
 
 interface AppContextType {
@@ -37,6 +37,7 @@ interface AppContextType {
   toggleFavorite: (channelId: string) => void;
   isFavorite: (channelId: string) => boolean;
   recentChannels: string[];
+  liveEpgByChannel: Record<string, EpgProgram[]>;
 
   // Sleep Timer
   sleepTimerMinutes: number | null;
@@ -79,14 +80,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isRadioMode, setIsRadioMode] = useState<boolean>(false);
 
   // Language
-  const [lang, setLang] = useState<"bn" | "en">("bn");
+  const [lang, setLang] = useState<"bn" | "en">("en");
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>("all");
-  const [countryFilter, setCountryFilter] = useState<"ALL" | "BD" | "IN">("ALL");
+  const [countryFilter, setCountryFilter] = useState<"ALL" | "BD" | "IN">("IN");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Favorites & Recents
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentChannels, setRecentChannels] = useState<string[]>([DEFAULT_CHANNEL.id]);
+  const [liveEpgByChannel, setLiveEpgByChannel] = useState<Record<string, EpgProgram[]>>({});
 
   // Sleep Timer
   const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number | null>(null);
@@ -108,18 +110,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Load persistence from localStorage and URL query on mount
   useEffect(() => {
-    try {
-      const savedFavs = localStorage.getItem("bdtv_favorites");
-      if (savedFavs) setFavorites(JSON.parse(savedFavs));
+    const timer = window.setTimeout(() => {
+      try {
+        const savedFavs = localStorage.getItem("bdtv_favorites");
+        if (savedFavs) {
+          const parsed: unknown = JSON.parse(savedFavs);
+          if (Array.isArray(parsed) && parsed.every((id) => typeof id === "string")) {
+            setFavorites(parsed);
+          }
+        }
 
-      const savedLang = localStorage.getItem("bdtv_lang");
-      if (savedLang === "bn" || savedLang === "en") setLang(savedLang);
+        const savedLang = localStorage.getItem("bdtv_lang");
+        if (savedLang === "bn" || savedLang === "en") setLang(savedLang);
 
-      const savedRecents = localStorage.getItem("bdtv_recents");
-      if (savedRecents) setRecentChannels(JSON.parse(savedRecents));
+        const savedRecents = localStorage.getItem("bdtv_recents");
+        if (savedRecents) {
+          const parsed: unknown = JSON.parse(savedRecents);
+          if (Array.isArray(parsed) && parsed.every((id) => typeof id === "string")) {
+            setRecentChannels(parsed);
+          }
+        }
 
-      // Allow direct deep-linking via ?channel= parameter
-      if (typeof window !== "undefined") {
+        // Allow direct deep-linking via ?channel= parameter
         const urlParams = new URLSearchParams(window.location.search);
         const channelParam = urlParams.get("channel");
         if (channelParam) {
@@ -129,10 +141,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setCurrentSourceIdState(matched.defaultSourceId || matched.sources[0]?.id || "default");
           }
         }
+      } catch {
+        // Ignore localStorage errors
       }
-    } catch {
-      // Ignore localStorage errors
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/epg")
+      .then((response) => {
+        if (!response.ok) throw new Error("EPG feed request failed");
+        return response.json() as Promise<Record<string, EpgProgram[]>>;
+      })
+      .then((programs) => {
+        if (!cancelled && programs && typeof programs === "object") {
+          setLiveEpgByChannel(programs);
+        }
+      })
+      .catch(() => {
+        // Keep the bundled schedule when the public guide is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Save favorites
@@ -179,11 +212,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const setCurrentSourceId = (sourceId: string) => {
+  const setCurrentSourceId = useCallback((sourceId: string) => {
     setCurrentSourceIdState(sourceId);
     setIsMuted(false);
     setVolume(1.0);
-  };
+  }, []);
 
   // Find active source (memoized to keep stable reference)
   const currentSource = useMemo(
@@ -278,6 +311,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleFavorite,
         isFavorite,
         recentChannels,
+        liveEpgByChannel,
         sleepTimerMinutes,
         setSleepTimer,
         isMultiView,

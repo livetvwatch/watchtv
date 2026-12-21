@@ -6,7 +6,7 @@ import { useApp } from "@/lib/context";
 import { CHANNELS } from "@/lib/channels";
 import { getProxyUrl } from "@/lib/proxy-url";
 import { Channel } from "@/lib/types";
-import { Volume2, VolumeX, Maximize2, Tv, RefreshCw } from "lucide-react";
+import { Volume2, VolumeX, Maximize2, Tv } from "lucide-react";
 
 interface MiniPlayerProps {
   channel: Channel;
@@ -19,7 +19,6 @@ interface MiniPlayerProps {
 
 function MiniPlayer({
   channel,
-  slotIndex,
   isAudioActive,
   onActivateAudio,
   onSelectSlotChannel,
@@ -117,9 +116,9 @@ function MiniPlayer({
 
       {/* Top Overlay Banner */}
       <div className="absolute top-2 left-2 right-2 flex items-center justify-between z-10">
-        <div className="flex items-center gap-1.5 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/10 text-xs">
-          <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
-          <span className="font-bold text-white text-[11px] truncate max-w-[120px]">
+        <div className="player-glass-pill flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs">
+          <span className="h-2 w-2 rounded-full bg-rose-400 animate-pulse" />
+          <span className="font-bold text-white text-[11px] truncate max-w-[120px] drop-shadow-sm">
             {channel.name}
           </span>
         </div>
@@ -133,7 +132,7 @@ function MiniPlayer({
               onMaximize(channel);
             }}
             title={t("Maximize to solo player", "একক পর্দায় দেখুন")}
-            className="p-1.5 rounded-md bg-black/70 hover:bg-black/90 text-gray-200 hover:text-white border border-white/10"
+            className="player-glass-icon p-1.5 rounded-full text-white/90 hover:text-white transition"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -144,10 +143,10 @@ function MiniPlayer({
       <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between z-10">
         {/* Audio badge */}
         <div
-          className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
             isAudioActive
-              ? "bg-emerald-500 text-black shadow-md shadow-emerald-500/40"
-              : "bg-black/70 text-gray-400"
+              ? "bg-emerald-400/80 text-slate-950 border border-emerald-200/60 shadow-md shadow-emerald-500/35 backdrop-blur-md"
+              : "player-glass-pill text-white/85"
           }`}
         >
           {isAudioActive ? (
@@ -171,10 +170,10 @@ function MiniPlayer({
               const selected = CHANNELS.find((c) => c.id === e.target.value);
               if (selected) onSelectSlotChannel(selected);
             }}
-            className="bg-black/80 text-white text-[10px] rounded px-1.5 py-0.5 border border-white/15 focus:outline-none"
+            className="player-glass-pill text-white text-[10px] font-semibold rounded-full px-2.5 py-1 focus:outline-none max-w-[140px] cursor-pointer"
           >
             {CHANNELS.map((ch) => (
-              <option key={ch.id} value={ch.id} className="bg-gray-900">
+              <option key={ch.id} value={ch.id} className="bg-slate-900 text-white">
                 {ch.name}
               </option>
             ))}

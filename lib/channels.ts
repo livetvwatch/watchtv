@@ -1,4 +1,5 @@
 import { Channel } from "./types";
+import { EXTRA_CHANNELS } from "./extra-channels";
 
 export const CHANNELS: Channel[] = [
   {
@@ -4382,6 +4383,7 @@ export const CHANNELS: Channel[] = [
       },
     ],
   },
+  ...EXTRA_CHANNELS,
 ];
 
 export const CATEGORIES: { id: import("./types").CategoryId; nameEn: string; nameBn: string; icon: string }[] = [

@@ -8,7 +8,8 @@ export type CategoryId =
   | "religious"
   | "movies"
   | "business"
-  | "culture";
+  | "culture"
+  | "favorites";
 
 export interface StreamSource {
   id: string;
@@ -26,6 +27,8 @@ export interface EpgProgram {
   titleEn: string;
   startTime: string; // e.g. "16:00"
   endTime: string;   // e.g. "17:00"
+  startAt?: string;
+  endAt?: string;
   description?: string;
   descriptionEn?: string;
   category?: string;

@@ -8,12 +8,14 @@
     "start": "next start",
     "lint": "eslint",
     "android:icons": "capacitor-assets generate --android --assetPath app --iconBackgroundColor '#090d16'",
-    "android:web": "node scripts/copy-android-assets.mjs && next build android-web",
+    "android:web": "node scripts/copy-android-assets.mjs && next build --webpack android-web",
     "android:sync": "npm run android:web && cap sync android",
     "android:open": "cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.6.3",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",

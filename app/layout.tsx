@@ -1,24 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from '@vercel/speed-insights/next';
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#090d16",
+  themeColor: "#111b3a",
 };
 
 export const metadata: Metadata = {
@@ -49,10 +38,10 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="bn"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang="en"
+      className="h-full antialiased"
     >
-      <body className="min-h-full flex flex-col bg-[#090d16] text-gray-100">
+      <body className="min-h-full flex flex-col bg-transparent text-gray-100">
         {children}
         <Analytics />
         <SpeedInsights />

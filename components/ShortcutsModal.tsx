@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useApp } from "@/lib/context";
-import { Command, X, Keyboard } from "lucide-react";
+import { X, Keyboard } from "lucide-react";
 
 export function ShortcutsModal() {
   const { isShortcutsOpen, setIsShortcutsOpen, t } = useApp();
@@ -13,8 +13,6 @@ export function ShortcutsModal() {
     { key: "Space", descEn: "Play / Pause", descBn: "চালান / থামান" },
     { key: "F", descEn: "Toggle Fullscreen", descBn: "ফুলস্ক্রিন মোড" },
     { key: "M", descEn: "Mute / Unmute", descBn: "শব্দ বন্ধ / চালু" },
-    { key: "C", descEn: "Toggle Cinema Mode", descBn: "সিনেমা মোড অন/অফ" },
-    { key: "P", descEn: "Picture-in-Picture (PiP)", descBn: "পিকচার-ইন-পিকচার" },
     { key: "↑ / ↓", descEn: "Volume Up / Down", descBn: "ভলিউম বাড়ানো / কমানো" },
     { key: "← / →", descEn: "Previous / Next Channel", descBn: "পূর্ববর্তী / পরবর্তী চ্যানেল" },
     { key: "/", descEn: "Quick Focus Search Bar", descBn: "অনুসন্ধান বারে যান" },
@@ -23,7 +21,7 @@ export function ShortcutsModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="w-full max-w-md bg-[#0f172a] rounded-2xl border border-white/15 p-6 shadow-2xl">
+      <div className="glass-panel w-full max-w-md rounded-3xl border border-white/20 p-6 shadow-2xl shadow-black/40">
         <div className="flex items-center justify-between mb-4 pb-2 border-b border-white/10">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400">

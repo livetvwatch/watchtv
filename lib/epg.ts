@@ -9,90 +9,127 @@ export function useCurrentTime(intervalMs = 1000): Date | null {
   const [time, setTime] = useState<Date | null>(null);
 
   useEffect(() => {
-    setTime(new Date());
+    const initialUpdate = setTimeout(() => setTime(new Date()), 0);
     const timer = setInterval(() => {
       setTime(new Date());
     }, intervalMs);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initialUpdate);
+      clearInterval(timer);
+    };
   }, [intervalMs]);
 
   return time;
 }
-export function getCurrentEpgShow(epgList: EpgProgram[], now?: Date | null): {
-  currentShow: EpgProgram;
+
+export function getChannelTimeZone(country?: "BD" | "IN"): string | undefined {
+  if (country === "BD") return "Asia/Dhaka";
+  if (country === "IN") return "Asia/Kolkata";
+  return undefined;
+}
+
+export function getClockParts(now: Date, timeZone?: string) {
+  if (!timeZone) {
+    return {
+      hour: now.getHours(),
+      minute: now.getMinutes(),
+      second: now.getSeconds(),
+    };
+  }
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const value = (type: "hour" | "minute" | "second") =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+
+  return { hour: value("hour"), minute: value("minute"), second: value("second") };
+}
+
+function parseMinutes(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  return hour < 24 && minute < 60 ? hour * 60 + minute : null;
+}
+
+export function getCurrentEpgShow(
+  epgList: EpgProgram[],
+  now?: Date | null,
+  timeZone?: string
+): {
+  currentShow: EpgProgram | null;
   upcomingShows: EpgProgram[];
   currentIndex: number;
 } {
-  if (!epgList || epgList.length === 0) {
-    const fallback: EpgProgram = {
-      title: "লাইভ সম্প্রচার",
-      titleEn: "Live Broadcast",
-      startTime: "00:00",
-      endTime: "23:59",
-      description: "চ্যানেলটির সরাসরি অনুষ্ঠান চলছে।",
-      descriptionEn: "Live ongoing broadcast.",
-    };
-    return { currentShow: fallback, upcomingShows: [], currentIndex: 0 };
-  }
+  const schedule = epgList
+    .map((show, index) => ({
+      show,
+      index,
+      start: parseMinutes(show.startTime),
+      end: parseMinutes(show.endTime),
+      startAt: show.startAt ? Date.parse(show.startAt) : null,
+      endAt: show.endAt ? Date.parse(show.endAt) : null,
+    }))
+    .filter((item) =>
+      (item.start !== null && item.end !== null) ||
+      (item.startAt !== null && item.endAt !== null && Number.isFinite(item.startAt) && Number.isFinite(item.endAt))
+    );
 
-  // During SSR / prerendering or before client mount, default to first program safely
-  if (!now) {
+  if (!now || schedule.length === 0) {
     return {
-      currentShow: epgList[0],
-      upcomingShows: epgList.slice(1),
-      currentIndex: 0,
+      currentShow: null,
+      upcomingShows: [...schedule]
+        .sort((a, b) => (a.startAt ?? a.start ?? 0) - (b.startAt ?? b.start ?? 0))
+        .map((item) => item.show),
+      currentIndex: -1,
     };
   }
 
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const clock = getClockParts(now, timeZone);
+  const currentMinutes = clock.hour * 60 + clock.minute;
+  let active: (typeof schedule)[number] | undefined;
 
-  // Find the program whose broadcast window covers the current time
-  let foundIndex = -1;
-  for (let i = 0; i < epgList.length; i++) {
-    const show = epgList[i];
-    const [startH, startM] = show.startTime.split(":").map(Number);
-    let [endH, endM] = show.endTime.split(":").map(Number);
-
-    let startTotal = startH * 60 + startM;
-    let endTotal = endH * 60 + endM;
-    if (endTotal <= startTotal) {
-      endTotal += 24 * 60; // Show crosses midnight (e.g. 23:30 to 00:30)
+  for (const item of schedule) {
+    if (item.startAt !== null && item.endAt !== null) {
+      if (now.getTime() >= item.startAt && now.getTime() < item.endAt) {
+        active = item;
+        break;
+      }
+      continue;
     }
+    if (item.start === null || item.end === null) continue;
 
-    let checkMinutes = currentMinutes;
-    if (checkMinutes < startTotal && endTotal > 24 * 60) {
-      checkMinutes += 24 * 60;
-    }
-
-    if (checkMinutes >= startTotal && checkMinutes < endTotal) {
-      foundIndex = i;
+    const end = item.end <= item.start ? item.end + 24 * 60 : item.end;
+    const checkMinutes = currentMinutes < item.start && end > 24 * 60
+      ? currentMinutes + 24 * 60
+      : currentMinutes;
+    if (checkMinutes >= item.start && checkMinutes < end) {
+      active = item;
       break;
     }
   }
 
-  // If there's an unlisted gap, pick the most recent started show or next show
-  if (foundIndex === -1) {
-    for (let i = 0; i < epgList.length; i++) {
-      const show = epgList[i];
-      const [startH, startM] = show.startTime.split(":").map(Number);
-      const startTotal = startH * 60 + startM;
-      if (startTotal > currentMinutes) {
-        foundIndex = Math.max(0, i - 1);
-        break;
-      }
-    }
-  }
+  const upcoming = schedule
+    .filter((item) => item !== active && (item.startAt === null || item.startAt > now.getTime()))
+    .map((item) => ({
+      item,
+      delta: item.startAt !== null
+        ? item.startAt - now.getTime()
+        : ((item.start ?? currentMinutes) - currentMinutes + 24 * 60) % (24 * 60),
+    }))
+    .sort((a, b) => a.delta - b.delta)
+    .map(({ item }) => item.show);
 
-  if (foundIndex === -1) {
-    foundIndex = epgList.length - 1;
-  }
-
-  const currentShow = epgList[foundIndex];
-  const upcomingShows = [
-    ...epgList.slice(foundIndex + 1),
-    ...epgList.slice(0, foundIndex),
-  ];
-
-  return { currentShow, upcomingShows, currentIndex: foundIndex };
+  return {
+    currentShow: active?.show ?? null,
+    upcomingShows: upcoming,
+    currentIndex: active?.index ?? -1,
+  };
 }
 

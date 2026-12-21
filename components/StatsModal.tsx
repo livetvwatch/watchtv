@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useApp } from "@/lib/context";
-import { Activity, X, CheckCircle, Wifi, Cpu, Volume2, Shield } from "lucide-react";
+import { Activity, X } from "lucide-react";
 
 export function StatsModal() {
   const { isStatsOpen, setIsStatsOpen, currentChannel, currentSource, volume, isMuted, isPlaying, t } =
@@ -12,7 +12,7 @@ export function StatsModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="w-full max-w-lg bg-[#0f172a] rounded-2xl border border-white/15 p-6 shadow-2xl font-mono text-xs">
+      <div className="glass-panel w-full max-w-lg rounded-3xl border border-white/20 p-6 shadow-2xl shadow-black/40 font-mono text-xs">
         <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10 font-sans">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">

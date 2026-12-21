@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SeeLiveTV</string>
+    <string name="title_activity_main">SeeLiveTV</string>
+    <string name="package_name">com.seelivetv.app</string>
+    <string name="custom_url_scheme">com.seelivetv.app</string>
+</resources>

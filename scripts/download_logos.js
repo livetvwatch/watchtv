@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require("fs");
 const path = require("path");
 
@@ -152,7 +153,7 @@ async function extractFromWiki(wikiTitle) {
           }
         }
       }
-    } catch (e) {}
+    } catch {}
   }
   return null;
 }
@@ -188,7 +189,7 @@ async function main() {
             downloaded = true;
           }
         }
-      } catch (err) {}
+      } catch {}
     }
 
     // Try extracting from Wikipedia article if direct failed
@@ -215,7 +216,7 @@ async function main() {
               downloaded = true;
             }
           }
-        } catch (err) {}
+        } catch {}
       }
     }
 

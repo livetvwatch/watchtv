@@ -11,20 +11,37 @@ import {
   VolumeX,
   Maximize,
   Minimize,
-  PictureInPicture2,
   Tv,
-  Radio,
-  Share2,
-  Sparkles,
   RefreshCw,
   AlertCircle,
-  Activity,
   Layers,
   ChevronLeft,
   ChevronRight,
-  Monitor,
 } from "lucide-react";
-import { AudioVisualizer } from "./AudioVisualizer";
+
+
+type FullscreenDocument = Document & {
+  webkitFullscreenElement?: Element;
+  mozFullScreenElement?: Element;
+  msFullscreenElement?: Element;
+  webkitExitFullscreen?: () => Promise<void> | void;
+  mozCancelFullScreen?: () => Promise<void> | void;
+  msExitFullscreen?: () => Promise<void> | void;
+};
+type FullscreenElement = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+  mozRequestFullScreen?: () => Promise<void> | void;
+  msRequestFullscreen?: () => Promise<void> | void;
+};
+type WebkitVideoElement = HTMLVideoElement & {
+  webkitDisplayingFullscreen?: boolean;
+  webkitExitFullscreen?: () => void;
+  webkitEnterFullscreen?: () => void;
+};
+type LockableOrientation = ScreenOrientation & {
+  lock?: (orientation: string) => Promise<void>;
+  unlock?: () => void;
+};
 
 type StreamStatus = "connecting" | "switching" | "live" | "player-ready" | "offline";
 
@@ -39,14 +56,9 @@ export function VideoPlayer() {
     setIsMuted,
     volume,
     setVolume,
-    isCinemaMode,
-    setIsCinemaMode,
-    isRadioMode,
-    setIsRadioMode,
     t,
     nextChannel,
     prevChannel,
-    setIsStatsOpen,
   } = useApp();
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -60,7 +72,6 @@ export function VideoPlayer() {
   const [showControls, setShowControls] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isCssFullscreen, setIsCssFullscreen] = useState<boolean>(false);
-  const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [availableQualities, setAvailableQualities] = useState<
     { id: number; name: string; height: number }[]
   >([]);
@@ -74,8 +85,14 @@ export function VideoPlayer() {
   const failoverRef = useRef<(() => boolean) | null>(null);
   const autoFailoverPendingRef = useRef(false);
   const youtubeFrameReadyRef = useRef(false);
+  const isPlayingRef = useRef(isPlaying);
   const tRef = useRef(t);
-  tRef.current = t;
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   // Mouse activity tracker for HUD auto-hide
   const handleMouseMove = useCallback(() => {
@@ -313,7 +330,7 @@ export function VideoPlayer() {
         // Ensure volume is 100% unmuted on channel selection
         video.muted = false;
         video.volume = 1.0;
-        if (isPlaying) {
+        if (isPlayingRef.current) {
           video.play().catch(() => {
             // Autoplay with sound might only be blocked on cold page load before first interaction
             video.muted = true;
@@ -384,7 +401,7 @@ export function VideoPlayer() {
         setIsLoading(false);
         video.muted = false;
         video.volume = 1.0;
-        if (isPlaying) video.play().catch(() => {});
+        if (isPlayingRef.current) video.play().catch(() => {});
       };
       const handleNativeError = () => {
         const switched = switchNextSource();
@@ -442,7 +459,17 @@ export function VideoPlayer() {
         hlsRef.current = null;
       }
     };
-  }, [currentSource.id, currentSource.url, currentSource.type, sourceRetryToken]);
+  }, [
+    currentChannel.id,
+    currentChannel.sources,
+    currentSource.id,
+    currentSource.name,
+    currentSource.url,
+    currentSource.type,
+    setCurrentSourceId,
+    setIsMuted,
+    sourceRetryToken,
+  ]);
 
   // Sync play/pause with state
   useEffect(() => {
@@ -467,7 +494,7 @@ export function VideoPlayer() {
   // Helper to safely lock orientation to landscape on mobile
   const tryLockLandscape = () => {
     if (typeof window !== "undefined" && window.screen?.orientation) {
-      const orientation = window.screen.orientation as any;
+      const orientation = window.screen.orientation as LockableOrientation;
       if (typeof orientation.lock === "function") {
         orientation.lock("landscape").catch(() => {});
       }
@@ -477,7 +504,7 @@ export function VideoPlayer() {
   // Helper to unlock orientation on mobile
   const tryUnlockOrientation = () => {
     if (typeof window !== "undefined" && window.screen?.orientation) {
-      const orientation = window.screen.orientation as any;
+      const orientation = window.screen.orientation as LockableOrientation;
       if (typeof orientation.unlock === "function") {
         try {
           orientation.unlock();
@@ -487,10 +514,10 @@ export function VideoPlayer() {
   };
 
   // Cross-browser & Cross-device Fullscreen Toggle (Desktop, Android, iOS Safari, WebViews)
-  const toggleFullscreen = async () => {
+  const toggleFullscreen = useCallback(async () => {
     const container = containerRef.current;
     const video = videoRef.current;
-    const doc = typeof document !== "undefined" ? (document as any) : null;
+    const doc = typeof document !== "undefined" ? (document as FullscreenDocument) : null;
     if (!doc) return;
 
     const isDocFs = Boolean(
@@ -499,7 +526,7 @@ export function VideoPlayer() {
       doc.mozFullScreenElement ||
       doc.msFullscreenElement
     );
-    const isVideoFs = Boolean(video && (video as any).webkitDisplayingFullscreen);
+    const isVideoFs = Boolean(video && (video as WebkitVideoElement).webkitDisplayingFullscreen);
     const currentlyActive = isDocFs || isVideoFs || isFullscreen || isCssFullscreen;
 
     if (currentlyActive) {
@@ -526,9 +553,9 @@ export function VideoPlayer() {
       }
 
       // 3. Exit iOS WebKit native video fullscreen
-      if (video && typeof (video as any).webkitExitFullscreen === "function") {
+      if (video && typeof (video as WebkitVideoElement).webkitExitFullscreen === "function") {
         try {
-          (video as any).webkitExitFullscreen();
+          (video as WebkitVideoElement).webkitExitFullscreen?.();
         } catch {}
       }
 
@@ -546,18 +573,18 @@ export function VideoPlayer() {
           setIsFullscreen(true);
           tryLockLandscape();
           return;
-        } else if (typeof (container as any).webkitRequestFullscreen === "function") {
-          (container as any).webkitRequestFullscreen();
+        } else if (typeof (container as FullscreenElement).webkitRequestFullscreen === "function") {
+          await (container as FullscreenElement).webkitRequestFullscreen?.();
           setIsFullscreen(true);
           tryLockLandscape();
           return;
-        } else if (typeof (container as any).mozRequestFullScreen === "function") {
-          (container as any).mozRequestFullScreen();
+        } else if (typeof (container as FullscreenElement).mozRequestFullScreen === "function") {
+          await (container as FullscreenElement).mozRequestFullScreen?.();
           setIsFullscreen(true);
           tryLockLandscape();
           return;
-        } else if (typeof (container as any).msRequestFullscreen === "function") {
-          (container as any).msRequestFullscreen();
+        } else if (typeof (container as FullscreenElement).msRequestFullscreen === "function") {
+          await (container as FullscreenElement).msRequestFullscreen?.();
           setIsFullscreen(true);
           tryLockLandscape();
           return;
@@ -568,9 +595,9 @@ export function VideoPlayer() {
     }
 
     // Strategy B: iOS Safari iPhone native video fullscreen (HTMLVideoElement.webkitEnterFullscreen)
-    if (video && typeof (video as any).webkitEnterFullscreen === "function") {
+    if (video && typeof (video as WebkitVideoElement).webkitEnterFullscreen === "function") {
       try {
-        (video as any).webkitEnterFullscreen();
+        (video as WebkitVideoElement).webkitEnterFullscreen?.();
         setIsFullscreen(true);
         return;
       } catch (err) {
@@ -582,12 +609,12 @@ export function VideoPlayer() {
     setIsCssFullscreen(true);
     setIsFullscreen(true);
     tryLockLandscape();
-  };
+  }, [isFullscreen, isCssFullscreen, setIsCssFullscreen]);
 
   // Listen for native and iOS fullscreen change events
   useEffect(() => {
     const handleFullscreenChange = () => {
-      const doc = document as any;
+      const doc = document as FullscreenDocument;
       const isDocFs = Boolean(
         doc.fullscreenElement ||
         doc.webkitFullscreenElement ||
@@ -642,21 +669,6 @@ export function VideoPlayer() {
     }
   }, [isCssFullscreen]);
 
-  // Handle PiP
-  const togglePiP = async () => {
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture();
-      } else if (document.pictureInPictureEnabled) {
-        await video.requestPictureInPicture();
-      }
-    } catch (err) {
-      console.warn("PiP error:", err);
-    }
-  };
-
   // Quality switch handler
   const handleQualityChange = (levelIndex: number) => {
     setSelectedQuality(levelIndex);
@@ -665,23 +677,15 @@ export function VideoPlayer() {
     }
   };
 
-  // Copy shareable link
-  const handleShare = () => {
-    if (typeof window !== "undefined") {
-      const url = `${window.location.origin}/?channel=${currentChannel.id}`;
-      navigator.clipboard.writeText(url);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
-    }
-  };
-
   // Keyboard shortcut listener for active player
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input
+      // Leave keyboard controls to focused form fields and buttons. In particular,
+      // Space on a volume/mute control must not also toggle video playback.
+      const target = e.target instanceof HTMLElement ? e.target : null;
       if (
-        document.activeElement?.tagName === "INPUT" ||
-        document.activeElement?.tagName === "TEXTAREA"
+        target?.isContentEditable ||
+        target?.closest("input, textarea, select, button, [role='slider'], [contenteditable='true']")
       ) {
         return;
       }
@@ -704,14 +708,6 @@ export function VideoPlayer() {
         case "KeyM":
           e.preventDefault();
           setIsMuted(!isMuted);
-          break;
-        case "KeyC":
-          e.preventDefault();
-          setIsCinemaMode((prev) => !prev);
-          break;
-        case "KeyP":
-          e.preventDefault();
-          togglePiP();
           break;
         case "ArrowUp":
           e.preventDefault();
@@ -743,6 +739,7 @@ export function VideoPlayer() {
     isCssFullscreen,
     setIsPlaying,
     setIsMuted,
+    toggleFullscreen,
     setVolume,
     nextChannel,
     prevChannel,
@@ -759,14 +756,11 @@ export function VideoPlayer() {
   };
 
   const handleYoutubeFrameLoad = () => {
-    youtubeFrameReadyRef.current = true;
-    if (streamTimeoutRef.current) {
-      clearTimeout(streamTimeoutRef.current);
-      streamTimeoutRef.current = null;
-    }
-    setIsLoading(false);
-    setStreamError(null);
-    setStreamStatus("player-ready");
+    // The iframe load event only confirms that YouTube's shell loaded. It does
+    // not mean the requested live stream exists or that media is playing. Keep
+    // the connection timeout active so an unavailable live_stream endpoint
+    // falls through to the next source instead of leaving a black player that
+    // is incorrectly marked as ready.
   };
 
   const handleYoutubeFrameError = () => {
@@ -838,14 +832,17 @@ export function VideoPlayer() {
       : visibleStreamStatus === "player-ready"
       ? "bg-sky-400"
       : "bg-amber-400 animate-pulse";
+  const officialSportsService = currentChannel.category === "sports" && currentChannel.id.startsWith("sony")
+    ? { name: "SonyLIV", url: "https://www.sonyliv.com/" }
+    : currentChannel.category === "sports" && currentChannel.id.startsWith("star")
+    ? { name: "JioHotstar", url: "https://www.hotstar.com/in" }
+    : null;
 
   return (
     <div
       className={`relative w-full transition-all duration-500 ${
         isFullscreen || isCssFullscreen
           ? "fixed inset-0 z-50 bg-black p-0 m-0 w-screen h-screen flex items-center justify-center overflow-hidden"
-          : isCinemaMode
-          ? "fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 sm:p-6"
           : "rounded-2xl"
       }`}
     >
@@ -868,15 +865,11 @@ export function VideoPlayer() {
         className={`relative w-full bg-black overflow-hidden select-none transition-all duration-300 ${
           isFullscreen || isCssFullscreen
             ? "fixed inset-0 z-50 w-full h-full max-w-none max-h-none rounded-none border-0 shadow-none ring-0 aspect-auto flex items-center justify-center"
-            : isCinemaMode
-            ? "max-w-6xl max-h-[88vh] aspect-video rounded-2xl shadow-2xl border border-white/10 ring-1 ring-white/20 group"
-            : "aspect-video rounded-2xl shadow-2xl border border-white/10 group"
+            : "player-glass-frame aspect-video rounded-[28px] group"
         }`}
+        style={!(isFullscreen || isCssFullscreen) ? { "--player-glow": `${currentChannel.themeColor}42` } as React.CSSProperties : undefined}
       >
-        {/* Audio-only Radio Mode Display */}
-        {isRadioMode ? (
-          <AudioVisualizer channel={currentChannel} isPlaying={isPlaying} />
-        ) : currentSource.type === "youtube" ? (
+        {currentSource.type === "youtube" ? (
           /* Official YouTube 24/7 Live Stream Embed */
           <div className="w-full h-full relative">
             <iframe
@@ -940,6 +933,17 @@ export function VideoPlayer() {
             </h3>
             <p className="text-xs text-gray-400 max-w-md mb-4">{streamError}</p>
 
+            {officialSportsService && (
+              <a
+                href={officialSportsService.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mb-4 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                {t(`Open ${officialSportsService.name} for live sports`, `${officialSportsService.name}-এ লাইভ স্পোর্টস দেখুন`)}
+              </a>
+            )}
+
             <div className="flex flex-wrap gap-2.5 justify-center">
               {currentChannel.sources.map((src) => (
                 <button
@@ -963,128 +967,94 @@ export function VideoPlayer() {
           </div>
         )}
 
-        {/* Top Floating Badge Bar */}
+        {/* Channel and live status */}
         <div
-          className={`absolute top-4 left-4 right-4 flex items-center justify-between z-30 transition-opacity duration-300 pointer-events-none ${
+          className={`absolute top-3 left-3 right-3 z-30 transition-opacity duration-300 pointer-events-none sm:top-4 sm:left-4 sm:right-4 ${
             showControls ? "opacity-100" : "opacity-0"
           }`}
         >
-          {/* Channel Name & Live Badge */}
           <div
             role="status"
             aria-live="polite"
             title={currentSource.name}
-            className="flex items-center gap-2.5 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 pointer-events-auto"
+            className="player-glass-pill inline-flex max-w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 pointer-events-auto"
           >
             <span className="relative flex h-2.5 w-2.5">
               <span
                 className={`relative inline-flex rounded-full h-2.5 w-2.5 ${streamStatusDotClass}`}
               />
             </span>
-            <span className="text-xs font-bold uppercase tracking-wider text-white">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
               {streamStatusLabel}
             </span>
             <span className="text-white/40">|</span>
-            <span className="text-xs font-bold text-gray-200">
-              {currentChannel.nameBn} ({currentChannel.name})
+            <span className="truncate text-xs font-semibold text-white">
+              {currentChannel.name}
             </span>
-          </div>
-
-          {/* Quick Actions (Share, Cinema Exit, Stats) */}
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <button
-              onClick={handleShare}
-              title={t("Share channel link", "চ্যানেল লিংক কপি করুন")}
-              className="p-2 rounded-full bg-black/60 hover:bg-black/90 backdrop-blur-md border border-white/10 text-gray-200 hover:text-white transition-all text-xs flex items-center gap-1.5"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              {copiedLink && (
-                <span className="text-[11px] text-emerald-400 font-semibold pr-1">
-                  {t("Copied!", "কপি হয়েছে!")}
-                </span>
-              )}
-            </button>
-
-            {(isFullscreen || isCssFullscreen) && (
-              <button
-                onClick={toggleFullscreen}
-                title={t("Exit Fullscreen (F)", "ফুলস্ক্রিন বন্ধ করুন")}
-                className="px-3 py-1.5 rounded-full bg-rose-600/80 hover:bg-rose-600 text-white backdrop-blur-md text-xs font-bold transition-all flex items-center gap-1.5"
-              >
-                <Minimize className="w-3.5 h-3.5" />
-                <span>{t("Exit", "বন্ধ")}</span>
-              </button>
-            )}
-
-            {!isFullscreen && !isCssFullscreen && isCinemaMode && (
-              <button
-                onClick={() => setIsCinemaMode(false)}
-                title={t("Exit Cinema Mode (C)", "সিনেমা মোড বন্ধ করুন")}
-                className="px-3 py-1.5 rounded-full bg-rose-600/80 hover:bg-rose-600 text-white backdrop-blur-md text-xs font-bold transition-all"
-              >
-                ✕ {t("Exit Cinema", "বন্ধ")}
-              </button>
-            )}
           </div>
         </div>
 
         {/* Bottom HUD Controls Overlay */}
         <div
-          className={`absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-2 sm:p-4 pt-8 sm:pt-12 z-30 transition-opacity duration-300 ${
+          className={`absolute bottom-0 inset-x-0 z-30 bg-gradient-to-t from-black/35 via-black/10 to-transparent px-3 pb-3 pt-10 transition-opacity duration-300 sm:px-4 sm:pb-4 ${
             showControls ? "opacity-100" : "opacity-0 pointer-events-none"
           }`}
         >
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-            {/* Left Controls: Channel switch, Play/Pause, Volume */}
-            <div className="flex w-full min-w-0 items-center justify-between gap-1 sm:w-auto sm:justify-start sm:gap-1 sm:rounded-xl sm:border sm:border-white/10 sm:bg-black/40 sm:p-1 sm:backdrop-blur-md">
-              {/* Prev Channel */}
+          <div className="player-glass-hud flex flex-col gap-2 rounded-[24px] p-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
+            <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
+              <div className="flex shrink-0 items-center gap-1.5">
               <button
+                type="button"
                 onClick={prevChannel}
                 title={t("Previous Channel (←)", "আগের চ্যানেল (←)")}
-                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                aria-label={t("Previous channel", "আগের চ্যানেল")}
+                className="player-glass-icon flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
-                <ChevronLeft className="w-5 h-5" />
+                <ChevronLeft className="h-5 w-5 drop-shadow-sm" />
               </button>
-
-              {/* Play/Pause (for HLS) */}
               {currentSource.type !== "youtube" && (
                 <button
+                  type="button"
                   onClick={() => setIsPlaying(!isPlaying)}
                   title={isPlaying ? t("Pause (Space)", "থামান") : t("Play (Space)", "চালান")}
-                  className="p-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-950/60 transition-transform active:scale-95"
+                  aria-label={isPlaying ? t("Pause playback", "ভিডিও থামান") : t("Resume playback", "ভিডিও চালান")}
+                  className="player-glass-play flex h-10 w-10 items-center justify-center rounded-full text-white transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                 >
                   {isPlaying ? (
-                    <Pause className="w-4 h-4 fill-white" />
+                    <Pause className="h-4 w-4 fill-white" />
                   ) : (
-                    <Play className="w-4 h-4 fill-white ml-0.5" />
+                    <Play className="ml-0.5 h-4 w-4 fill-white" />
                   )}
                 </button>
               )}
-
-              {/* Next Channel */}
               <button
+                type="button"
                 onClick={nextChannel}
                 title={t("Next Channel (→)", "পরের চ্যানেল (→)")}
-                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                aria-label={t("Next channel", "পরের চ্যানেল")}
+                className="player-glass-icon flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
-                <ChevronRight className="w-5 h-5" />
+                <ChevronRight className="h-5 w-5 drop-shadow-sm" />
               </button>
+              </div>
 
-              {/* Volume Slider & 100% Display */}
-              <div className="flex items-center gap-1 group/vol sm:ml-1 sm:gap-1.5">
+              <div className="player-glass-chip flex h-10 min-w-0 items-center gap-2 rounded-full px-2.5 transition">
                 <button
+                  type="button"
                   onClick={() => setIsMuted(!isMuted)}
                   title={isMuted ? t("Unmute (M)", "সাউন্ড অন") : t("Mute (M)", "মিউট")}
-                  className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                  aria-label={isMuted ? t("Unmute", "সাউন্ড চালু") : t("Mute", "সাউন্ড বন্ধ")}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/90 transition hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                 >
                   {isMuted || volume === 0 ? (
-                    <VolumeX className="w-5 h-5 text-rose-400" />
+                    <VolumeX className="h-[18px] w-[18px] text-rose-300" />
                   ) : (
-                    <Volume2 className="w-5 h-5" />
+                    <Volume2 className="h-[18px] w-[18px]" />
                   )}
                 </button>
                 <input
                   type="range"
+                  aria-label={t("Volume", "ভলিউম")}
                   min="0"
                   max="1"
                   step="0.05"
@@ -1094,56 +1064,37 @@ export function VideoPlayer() {
                     setVolume(newVol);
                     setIsMuted(newVol === 0);
                   }}
-                  className="w-12 sm:w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                  className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-white/30 accent-rose-400 sm:w-20"
                 />
-                <span className="hidden sm:inline text-[10px] font-mono font-bold text-gray-300 min-w-7 text-right">
+                <span className="min-w-8 text-right text-[10px] font-semibold tabular-nums text-white/85 drop-shadow-sm">
                   {isMuted ? "0%" : `${Math.round(volume * 100)}%`}
                 </span>
               </div>
-
-              {/* Radio / Audio-only toggle */}
-              <button
-                onClick={() => setIsRadioMode((prev) => !prev)}
-                title={
-                  isRadioMode
-                    ? t("Switch to Video Mode", "ভিডিও মোডে যান")
-                    : t("Switch to Audio-Only Mode", "অডিও/রেডিও মোড (ডাটা সেভ করুন)")
-                }
-                className={`p-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                  isRadioMode
-                    ? "bg-purple-600 text-white"
-                    : "text-gray-300 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Radio className="w-4 h-4" />
-                <span className="hidden md:inline">
-                  {isRadioMode ? t("Video", "ভিডিও") : t("Audio Only", "রেডিও মোড")}
-                </span>
-              </button>
             </div>
 
-            {/* Right Controls: Quality, Source Selector, PiP, Cinema, Fullscreen */}
-            <div className="flex w-full min-w-0 items-center justify-between gap-1 sm:w-auto sm:justify-start sm:gap-1 sm:rounded-xl sm:border sm:border-white/10 sm:bg-black/40 sm:p-1 sm:backdrop-blur-md">
-              {/* Source Selector Dropdown */}
-              <div className="relative min-w-0 max-w-[118px] flex-1 sm:max-w-none sm:flex-none group/src">
+            <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-end">
+              {currentChannel.sources.length > 1 && (
+              <div className="relative min-w-0 flex-1 sm:max-w-48 sm:flex-none">
                 <select
+                  aria-label={t("Stream source", "স্ট্রিম সোর্স")}
+                  title={t("Stream source", "স্ট্রিম সোর্স")}
                   value={currentSource.id}
                   onChange={(e) => handleManualSourceSelect(e.target.value)}
-                  className="w-full truncate bg-black/70 text-gray-200 border border-white/15 rounded-lg px-2 py-1 text-[10px] sm:px-2.5 sm:text-xs font-medium focus:outline-none focus:border-rose-500 hover:bg-white/10 cursor-pointer appearance-none pr-5"
+                  className="player-glass-chip h-9 w-full cursor-pointer appearance-none truncate rounded-xl py-0 pl-3 pr-8 text-xs font-medium text-white outline-none transition focus-visible:ring-2 focus-visible:ring-white/60"
                 >
                   {currentChannel.sources.map((src) => (
-                    <option key={src.id} value={src.id} className="bg-gray-900 text-white">
+                    <option key={src.id} value={src.id} className="bg-slate-900 text-white">
                       {src.name}
                     </option>
                   ))}
                 </select>
-                <Layers className="w-3 h-3 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Layers className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/75" />
               </div>
+              )}
 
-              {/* Resolution Selector */}
               {availableQualities.length > 0 && currentSource.type !== "youtube" && (
-                <label className="flex items-center gap-1.5 text-xs text-gray-300">
-                  <span className="hidden sm:inline">{t("Quality", "রেজোলিউশন")}</span>
+                <label className="player-glass-chip flex h-9 shrink-0 items-center gap-2 rounded-xl px-2.5 text-xs text-white/90 transition">
+                  <span>{t("Quality", "মান")}</span>
                   <select
                     aria-label={t("Video quality", "ভিডিও রেজোলিউশন")}
                     title={
@@ -1157,10 +1108,10 @@ export function VideoPlayer() {
                     value={selectedQuality}
                     disabled={availableQualities.length === 1}
                     onChange={(e) => handleQualityChange(Number(e.target.value))}
-                    className="bg-black/70 text-gray-200 border border-white/15 rounded-lg px-1.5 sm:px-2 py-1 text-[10px] sm:text-xs font-medium focus:outline-none hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                    className="h-full cursor-pointer bg-transparent pr-0.5 font-semibold text-white outline-none disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {availableQualities.length > 1 && (
-                      <option value={-1} className="bg-gray-900 text-white">
+                      <option value={-1} className="bg-slate-900 text-white">
                         {t("Auto", "স্বয়ংক্রিয়")}
                       </option>
                     )}
@@ -1168,7 +1119,7 @@ export function VideoPlayer() {
                       <option
                         key={quality.id}
                         value={quality.id}
-                        className="bg-gray-900 text-white"
+                        className="bg-slate-900 text-white"
                       >
                         {quality.name}
                       </option>
@@ -1177,41 +1128,8 @@ export function VideoPlayer() {
                 </label>
               )}
 
-              {/* Stats for nerds */}
               <button
-                onClick={() => setIsStatsOpen((prev) => !prev)}
-                title={t("Stream Diagnostic Stats", "স্ট্রিম তথ্য")}
-                className="p-1.5 sm:p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-              >
-                <Activity className="w-4 h-4" />
-              </button>
-
-              {/* Cinema Mode */}
-              <button
-                onClick={() => setIsCinemaMode((prev) => !prev)}
-                title={
-                  isCinemaMode
-                    ? t("Exit Cinema Mode (C)", "সিনেমা মোড বন্ধ")
-                    : t("Cinema Mode (C)", "সিনেমা মোড")
-                }
-                className="p-1.5 sm:p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-              >
-                <Monitor className="w-4 h-4" />
-              </button>
-
-              {/* Picture-in-Picture */}
-              {currentSource.type !== "youtube" && (
-                <button
-                  onClick={togglePiP}
-                  title={t("Picture-in-Picture (P)", "পিকচার-ইন-পিকচার")}
-                  className="p-1.5 sm:p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                >
-                  <PictureInPicture2 className="w-4 h-4" />
-                </button>
-              )}
-
-              {/* Fullscreen */}
-              <button
+                type="button"
                 onClick={toggleFullscreen}
                 aria-label={
                   isFullscreen || isCssFullscreen
@@ -1223,12 +1141,12 @@ export function VideoPlayer() {
                     ? t("Exit Fullscreen (F)", "ফুলস্ক্রিন বন্ধ (F)")
                     : t("Fullscreen (F)", "ফুলস্ক্রিন (F)")
                 }
-                className="p-1.5 sm:p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors active:scale-95"
+                className="player-glass-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/90 transition hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 {isFullscreen || isCssFullscreen ? (
-                  <Minimize className="w-4 h-4 sm:w-4 sm:h-4 text-rose-400" />
+                  <Minimize className="h-4 w-4 text-rose-200 drop-shadow-sm" />
                 ) : (
-                  <Maximize className="w-4 h-4 sm:w-4 sm:h-4" />
+                  <Maximize className="h-4 w-4 drop-shadow-sm" />
                 )}
               </button>
             </div>

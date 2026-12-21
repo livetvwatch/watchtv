@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { Channel } from "@/lib/types";
 import { useApp } from "@/lib/context";
-import { Star, Play, Radio, Sparkles } from "lucide-react";
+import { Star, Play } from "lucide-react";
 
-import { getCurrentEpgShow, useCurrentTime } from "@/lib/epg";
+import { getChannelTimeZone, getCurrentEpgShow, useCurrentTime } from "@/lib/epg";
 
 interface ChannelCardProps {
   channel: Channel;
@@ -13,20 +14,22 @@ interface ChannelCardProps {
 }
 
 export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
-  const { currentChannel, isFavorite, toggleFavorite, lang, t } = useApp();
-  const [imgError, setImgError] = useState(false);
+  const { currentChannel, liveEpgByChannel, isFavorite, toggleFavorite, lang, t } = useApp();
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const now = useCurrentTime(30000);
+  const imgError = failedLogo === channel.logo;
 
   const isCurrent = currentChannel.id === channel.id;
-  const { currentShow } = getCurrentEpgShow(channel.epg, now);
+  const epgList = liveEpgByChannel[channel.id] || channel.epg;
+  const { currentShow } = getCurrentEpgShow(epgList, now, getChannelTimeZone(channel.country));
 
   return (
     <div
       onClick={() => onSelect(channel)}
-      className={`group relative rounded-2xl p-3 sm:p-3.5 transition-all duration-300 cursor-pointer flex flex-col justify-between border ${
+      className={`channel-card group relative rounded-2xl p-3 sm:p-3.5 transition-colors duration-200 cursor-pointer flex flex-col justify-between border shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ${
         isCurrent
-          ? "bg-white/[0.09] border-rose-500/80 shadow-2xl shadow-rose-950/40 ring-2 ring-rose-500/50 scale-[1.01]"
-          : "bg-white/[0.03] hover:bg-white/[0.08] border-white/10 hover:border-white/25 hover:shadow-xl hover:shadow-black/50 hover:-translate-y-1"
+          ? "bg-gradient-to-br from-rose-400/15 via-white/[0.07] to-white/[0.025] border-rose-300/60 ring-1 ring-rose-300/25"
+          : "bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.018] hover:from-white/[0.12] hover:via-white/[0.055] border-white/10 hover:border-white/25"
       }`}
     >
       {/* Top Section: Prominent Big Logo Showcase Banner */}
@@ -49,19 +52,19 @@ export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
                 {t("NOW PLAYING", "চলছে")}
               </span>
             ) : (
-              <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-emerald-400 border border-emerald-500/40 text-[10px] font-bold uppercase tracking-wider">
+              <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950/90 text-emerald-400 border border-emerald-500/40 text-[10px] font-bold uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                 {t("LIVE", "লাইভ")}
               </span>
             )}
 
             {channel.badge && (
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-black/50 backdrop-blur-md text-gray-200 text-[10px] font-semibold border border-white/10">
+              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-slate-950/85 text-gray-200 text-[10px] font-semibold border border-white/10">
                 {channel.badge}
               </span>
             )}
 
-            <span className="px-1.5 py-0.5 rounded-md bg-black/50 backdrop-blur-md text-gray-200 text-[10px] font-semibold border border-white/10">
+            <span className="px-1.5 py-0.5 rounded-md bg-slate-950/85 text-gray-200 text-[10px] font-semibold border border-white/10">
               {channel.country === "IN" ? "🇮🇳 IN" : "🇧🇩 BD"}
             </span>
           </div>
@@ -73,7 +76,7 @@ export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
               toggleFavorite(channel.id);
             }}
             title={isFavorite(channel.id) ? "Remove from favorites" : "Add to favorites"}
-            className="pointer-events-auto p-1.5 rounded-lg bg-black/60 backdrop-blur-md text-gray-400 hover:text-amber-400 hover:bg-black/90 border border-white/10 transition-colors"
+            className="pointer-events-auto p-1.5 rounded-lg bg-slate-950/90 text-gray-400 hover:text-amber-400 hover:bg-black border border-white/10 transition-colors"
           >
             <Star
               className={`w-3.5 h-3.5 ${
@@ -86,11 +89,16 @@ export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
         {/* Big Crisp Channel Logo */}
         <div className="relative w-full h-full flex items-center justify-center pt-5 pb-2">
           {!imgError && channel.logo ? (
-            <img
+            <Image
               src={channel.logo}
               alt={channel.name}
-              onError={() => setImgError(true)}
-              className="max-h-20 sm:max-h-24 max-w-[85%] w-auto object-contain filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] group-hover:scale-110 transition-transform duration-300 ease-out"
+              width={180}
+              height={96}
+              unoptimized={channel.logo.startsWith("http")}
+              referrerPolicy="no-referrer"
+              style={{ width: "auto", height: "auto" }}
+              onError={() => setFailedLogo(channel.logo)}
+              className="max-h-20 sm:max-h-24 max-w-[85%] w-auto h-auto object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)] group-hover:scale-110 transition-transform duration-300 ease-out"
               loading="lazy"
             />
           ) : (
@@ -104,7 +112,7 @@ export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
         </div>
 
         {/* Hover Play Icon Overlay */}
-        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none backdrop-blur-[2px]">
+        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
           <div className="w-12 h-12 rounded-full bg-rose-600/90 text-white flex items-center justify-center shadow-lg shadow-rose-600/50 transform scale-75 group-hover:scale-100 transition-transform duration-300">
             <Play className="w-5 h-5 fill-current ml-0.5" />
           </div>
@@ -130,7 +138,7 @@ export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
         <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
           <div className="truncate flex-1 mr-2">
             <span className="text-gray-500 font-mono text-[10px] block">
-              {currentShow?.startTime || "24/7"} • {t("Program", "অনুষ্ঠান")}
+              {currentShow?.startTime || t("No schedule now", "এখন অনুষ্ঠান সূচি নেই")} • {t("Program", "অনুষ্ঠান")}
             </span>
             <span className="text-gray-300 text-[11px] font-medium truncate block">
               {currentShow

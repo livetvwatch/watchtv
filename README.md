@@ -1,7 +1,7 @@
 # 📺 BDTV Live (ওয়াচটিভি লাইভ)
 
 > **বাংলাদেশ ও ভারতের সকল শীর্ষ টিভি চ্যানেলের ফ্রি অনলাইন লাইভ স্ট্রিমিং প্ল্যাটফর্ম**
-> Free Live Television Streaming Platform for Bangladesh & Indian TV Channels with Real-Time EPG, Multi-View, Auto-Failover & Cinema Mode.
+> Free Live Television Streaming Platform for Bangladesh & Indian TV Channels with EPG, Multi-View & Auto-Failover.
 
 ---
 
@@ -19,7 +19,9 @@
 - কোনো সোর্স ৭ সেকেন্ডের মধ্যে চালু না হলে পরের সোর্সে স্বয়ংক্রিয়ভাবে সুইচ করে।
 
 ### ⏰ রিয়েল-টাইম EPG ও ২৪ ঘণ্টার সূচি (Live Electronic Program Guide)
-- বর্তমান সময়ের সাথে প্রতি সেকেন্ডে সিঙ্ক হওয়া লাইভ অন-এয়ার অনুষ্ঠান ট্র্যাকিং।
+- EPGSchedule-এর প্রকাশিত schedule page থেকে ভারতীয় চ্যানেলের লাইভ অনুষ্ঠানসূচি; বাংলাদেশি বা feed-এ অনুপস্থিত চ্যানেলে bundled সূচি fallback হিসেবে ব্যবহৃত হয়।
+- বাংলাদেশি চ্যানেলের জন্য ঢাকা সময় এবং ভারতীয় চ্যানেলের জন্য IST ব্যবহার করা হয়।
+- বর্তমান সময়ের সঙ্গে সিঙ্ক থাকা on-air অনুষ্ঠান, elapsed ও remaining time দেখানো হয়।
 - **সেকেন্ডসহ লাইভ ঘড়ি:** অনুষ্ঠানের শুরুর সময়, সমাপ্তির সময়, অতিক্রান্ত সময় এবং অবশিষ্ট সময় সেকেন্ডসহ লাইভ প্রদর্শিত হয়।
 - **২৪ ঘণ্টার সম্পূর্ণ সময়সূচি:** "সম্পূর্ণ সূচি" বাটনে ক্লিক করে সারাদিনের পূর্ণাঙ্গ শিডিউল দেখা যায়, যেখানে রানিং শো বিশেষ অ্যানিমেশনে হাইলাইট করা থাকে।
 
@@ -99,11 +101,13 @@ Android সংস্করণটি Capacitor-এর মাধ্যমে ত�
 - Android Studio এবং Android SDK
 - Android Studio-তে ইনস্টল করা SDK Platform ও Build Tools
 
-### প্রথমবার Android project তৈরি
+### Android project তৈরি ও sync
 ```bash
 npm install
-npx cap add android
+npm run android:sync
 ```
+
+`android/` project repository-তে অন্তর্ভুক্ত। এটি একেবারে নতুন করে তৈরি করতে হলে `npm run android:sync`-এর আগে `npx cap add android` চালান।
 
 ### Android UI build ও native project sync
 ```bash
@@ -125,12 +129,33 @@ Android Studio-তে device/emulator-এ পরীক্ষা করুন। 
 
 `android-web/` শুধু Android-এর static UI build; মূল website-এর Next.js server ও `/api/proxy` route আলাদা করেই চলে। ফলে Play Store build-এর আগে Vercel deployment এবং stream proxy endpoint সচল আছে কিনা নিশ্চিত করুন।
 
+### GitHub থেকে Android APK release ও update
+
+`main` branch-এ push হলে `.github/workflows/android-release.yml` signed APK বানিয়ে GitHub Release-এ প্রকাশ করে। Android app ছয় ঘণ্টা পরপর GitHub-এর latest release দেখে নতুন version থাকলে **Update** button দেখায়। Button চাপলে APK download হয়; Android installer-এ install নিশ্চিত করতে হবে। Android নিরাপত্তার কারণে user-এর confirmation ছাড়া sideloaded APK নীরবে install হয় না।
+
+Android Studio দরকার নেই। GitHub Actions থেকে একবার signing key তৈরি করতে:
+
+1. **Settings → Secrets and variables → Actions**-এ `ANDROID_KEYSTORE_PASSWORD` ও `ANDROID_KEY_PASSWORD` নামে শক্ত password secret দিন; `ANDROID_KEY_ALIAS` secret-এর মান `watchtv` দিন।
+2. **Actions → Create Android signing key → Run workflow** চালান। Workflow keystore বানিয়ে এক দিনের জন্য artifact হিসেবে রাখবে।
+3. `watchtv-signing-key` artifact download করে unzip করুন। নিজের computer-এ শুধু `base64` utility দরকার:
+
+   ```bash
+   base64 < watchtv-release.keystore | tr -d '\n'
+   ```
+
+4. Output-টি `ANDROID_KEYSTORE_BASE64` secret হিসেবে যোগ করুন। এরপর `main`-এ push করলে Android release workflow signed APK প্রকাশ করবে।
+
+Signing-key workflow **একবারই** চালান। Keystore ও password commit করবেন না, আর key file নিরাপদে রেখে দিন। Signing key বদলালে আগের installation-এর ওপর APK update install হবে না।
+
+Android app `capacitor.config.ts`-এর `server.url` থেকে web UI নেয়, তাই Android-এর update banner পুরোনো installation-এও পৌঁছাতে Vercel deployment-টিও GitHub push-এ deploy হতে হবে। GitHub Releases API থেকে update দেখানোর জন্য repository public থাকতে হবে।
+
 ---
 
 ## 📁 প্রজেক্ট স্ট্রাকচার (Project Structure)
 
 ```text
 ├── app/
+│   ├── api/epg/         # EPGSchedule page fetch ও channel mapping
 │   ├── api/proxy/        # HLS CORS ও সিকিউর স্ট্রিমিং রিলে প্রক্সি
 │   ├── favicon.ico       # ব্র্যান্ডেড মাল্টি-সাইজ Favicon
 │   ├── icon.svg          # হাই-রেজোলিউশন ভেক্টর ব্র্যান্ড আইকন
@@ -139,13 +164,13 @@ Android Studio-তে device/emulator-এ পরীক্ষা করুন। 
 │   └── globals.css       # গ্লোবাল টেইলউইন্ড ও গ্লাস-মরফিজম স্টাইল
 ├── components/
 │   ├── VideoPlayer.tsx   # অটো-ফেলওভার HLS প্লেয়ার ও প্লেব্যাক কন্ট্রোল
-│   ├── EpgGuide.tsx      # সেকেন্ডসহ ডায়নামিক লাইভ EPG ও ২৪ ঘণ্টার শিডিউল
+│   ├── EpgGuide.tsx      # সেকেন্ডসহ EPG ও ২৪ ঘণ্টার শিডিউল
 │   ├── ChannelCard.tsx   # চ্যানেল গ্রিড কার্ড ও বর্তমান লাইভ শো ডিসপ্লে
 │   ├── MultiViewPlayer.tsx # কোয়াড স্ক্রিন ৪-চ্যানেল মাল্টিভিউ প্লেয়ার
 │   ├── CategoryPills.tsx # ক্যাটাগরি ও দেশভিত্তিক ফিল্টার বার
 │   └── Navbar.tsx        # হেডার, সার্চ, ল্যাঙ্গুয়েজ ও কাস্টম স্ট্রিম বাটন
 ├── lib/
-│   ├── channels.ts       # সকল চ্যানেল, সোর্স ও ২৪ ঘণ্টার EPG ডেটাবেস
+│   ├── channels.ts       # চ্যানেল, স্ট্রিম ও bundled EPG fallback ডেটা
 │   ├── context.ts        # অ্যাপ স্টেট ও প্লেব্যাক কনটেক্সট প্রোভাইডার
 │   ├── epg.ts            # রিয়েল-টাইম লাইভ শো ডিটেকশন ও টাইমার হুক
 │   └── types.ts          # টাইপস্ক্রিপ্ট ইন্টারফেস ও ডেটা টাইপ

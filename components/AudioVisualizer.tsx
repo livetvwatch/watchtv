@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { Channel } from "@/lib/types";
-import { Radio, Music2 } from "lucide-react";
+import { Radio } from "lucide-react";
 
 interface AudioVisualizerProps {
   channel: Channel;

@@ -69,7 +69,7 @@ export function CustomStreamModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="w-full max-w-md bg-[#0f172a] rounded-2xl border border-white/15 p-6 shadow-2xl">
+      <div className="glass-panel w-full max-w-md rounded-3xl border border-white/20 p-6 shadow-2xl shadow-black/40">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400">

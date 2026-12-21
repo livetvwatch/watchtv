@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useApp } from "@/lib/context";
-import { getCurrentEpgShow, useCurrentTime } from "@/lib/epg";
+import { getChannelTimeZone, getClockParts, getCurrentEpgShow, useCurrentTime } from "@/lib/epg";
 import { Calendar, Clock, ChevronDown, ChevronUp } from "lucide-react";
 
 // Convert standard numbers to Bengali digits
@@ -27,40 +27,55 @@ function formatDurationWithSeconds(seconds: number, lang: string): string {
 }
 
 export function EpgGuide() {
-  const { currentChannel, lang, t } = useApp();
+  const { currentChannel, liveEpgByChannel, lang, t } = useApp();
   const [isExpanded, setIsExpanded] = useState(false);
   const now = useCurrentTime(1000);
+  const timeZone = getChannelTimeZone(currentChannel.country);
 
-  const epgList = currentChannel.epg || [];
-  const { currentShow, upcomingShows, currentIndex } = getCurrentEpgShow(epgList, now);
-
-  if (!currentShow) return null;
+  const epgList = liveEpgByChannel[currentChannel.id] || currentChannel.epg || [];
+  const hasLiveGuide = Boolean(liveEpgByChannel[currentChannel.id]);
+  const { currentShow, upcomingShows, currentIndex } = getCurrentEpgShow(epgList, now, timeZone);
 
   // Real-time second calculations (only evaluated after client mount to prevent SSR prerender errors)
   let liveClockStr = "--:--:--";
-  let elapsedStr = lang === "bn" ? "০০:০০" : "00:00";
-  let remainingStr = lang === "bn" ? "০০:০০" : "00:00";
+  let elapsedStr = "--:--";
+  let remainingStr = "--:--";
   let progressPercent = 0;
 
   if (now) {
-    const [startH, startM] = (currentShow.startTime || "00:00").split(":").map(Number);
-    const [endH, endM] = (currentShow.endTime || "23:59").split(":").map(Number);
+    const clock = getClockParts(now, timeZone);
+    liveClockStr = `${String(clock.hour).padStart(2, "0")}:${String(clock.minute).padStart(2, "0")}:${String(clock.second).padStart(2, "0")}`;
 
-    const startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startH, startM, 0);
-    let endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), endH, endM, 0);
-    if (endDate <= startDate) {
-      endDate = new Date(endDate.getTime() + 24 * 60 * 60 * 1000);
+    if (currentShow) {
+      if (currentShow.startAt && currentShow.endAt) {
+        const startAt = Date.parse(currentShow.startAt);
+        const endAt = Date.parse(currentShow.endAt);
+        const totalSeconds = Math.max(1, Math.floor((endAt - startAt) / 1000));
+        const elapsedSeconds = Math.max(0, Math.min(totalSeconds, Math.floor((now.getTime() - startAt) / 1000)));
+        const remainingSeconds = totalSeconds - elapsedSeconds;
+        progressPercent = (elapsedSeconds / totalSeconds) * 100;
+        elapsedStr = formatDurationWithSeconds(elapsedSeconds, lang);
+        remainingStr = formatDurationWithSeconds(remainingSeconds, lang);
+      } else {
+      const [startH, startM] = currentShow.startTime.split(":").map(Number);
+      const [endH, endM] = currentShow.endTime.split(":").map(Number);
+      const startMinutes = startH * 60 + startM;
+      let endMinutes = endH * 60 + endM;
+      let currentMinutes = clock.hour * 60 + clock.minute;
+      if (endMinutes <= startMinutes) endMinutes += 24 * 60;
+      if (currentMinutes < startMinutes && endMinutes > 24 * 60) currentMinutes += 24 * 60;
+
+      const totalSeconds = Math.max(1, (endMinutes - startMinutes) * 60);
+      const elapsedSeconds = Math.max(
+        0,
+        Math.min(totalSeconds, (currentMinutes - startMinutes) * 60 + clock.second)
+      );
+      const remainingSeconds = totalSeconds - elapsedSeconds;
+      progressPercent = (elapsedSeconds / totalSeconds) * 100;
+      elapsedStr = formatDurationWithSeconds(elapsedSeconds, lang);
+      remainingStr = formatDurationWithSeconds(remainingSeconds, lang);
+      }
     }
-
-    const totalSeconds = Math.max(1, Math.floor((endDate.getTime() - startDate.getTime()) / 1000));
-    const diffSeconds = Math.floor((now.getTime() - startDate.getTime()) / 1000);
-    const elapsedSeconds = Math.max(0, Math.min(totalSeconds, diffSeconds));
-    const remainingSeconds = Math.max(0, totalSeconds - elapsedSeconds);
-    progressPercent = Math.min(100, Math.max(0, (elapsedSeconds / totalSeconds) * 100));
-
-    liveClockStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
-    elapsedStr = formatDurationWithSeconds(elapsedSeconds, lang);
-    remainingStr = formatDurationWithSeconds(remainingSeconds, lang);
   }
 
   return (
@@ -78,7 +93,9 @@ export function EpgGuide() {
               </span>
             </h3>
             <p className="text-xs text-gray-400">
-              {t("Real-time broadcast guide with second-by-second updates", "সেকেন্ডসহ সরাসরি সম্প্রচারিত অনুষ্ঠান ও সময়")}
+              {hasLiveGuide ? t("Live EPG", "লাইভ EPG") : t("Bundled schedule", "সংরক্ষিত সূচি")} · {currentChannel.country === "BD"
+                ? t("Dhaka time", "ঢাকার সময়")
+                : t("India time", "ভারতের সময়")}
             </p>
           </div>
         </div>
@@ -98,21 +115,27 @@ export function EpgGuide() {
         <div className="flex items-start justify-between gap-3 mb-2">
           <div>
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase bg-rose-600 text-white px-2 py-0.5 rounded">
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                {t("ON AIR NOW", "এখন চলছে")}
+              <span className={`flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded ${currentShow ? "bg-rose-600 text-white" : "bg-white/10 text-gray-300"}`}>
+                <span className={`w-1.5 h-1.5 rounded-full bg-current ${currentShow ? "animate-pulse" : ""}`} />
+                {currentShow ? t("ON AIR NOW", "এখন চলছে") : t("NO LISTED PROGRAM", "এ সময়ের অনুষ্ঠান নেই")}
               </span>
-              <span className="text-xs text-gray-400 font-mono flex items-center gap-1">
-                <Clock className="w-3 h-3 text-rose-400" />
-                {formatTimeDigits(`${currentShow.startTime}:00`, lang)} - {formatTimeDigits(`${currentShow.endTime}:00`, lang)}
-              </span>
+              {currentShow && (
+                <span className="text-xs text-gray-400 font-mono flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-rose-400" />
+                  {formatTimeDigits(`${currentShow.startTime}:00`, lang)} - {formatTimeDigits(`${currentShow.endTime}:00`, lang)}
+                </span>
+              )}
             </div>
             <h4 className="text-base font-extrabold text-white">
-              {lang === "bn" ? currentShow.title : currentShow.titleEn}
+              {currentShow
+                ? lang === "bn" ? currentShow.title : currentShow.titleEn
+                : t("No programme is listed for this time.", "এই সময়ের কোনো অনুষ্ঠান সূচিভুক্ত নেই।")}
             </h4>
-            <p className="text-xs text-gray-300 mt-0.5">
-              {lang === "bn" ? currentShow.description : currentShow.descriptionEn}
-            </p>
+            {currentShow && (currentShow.description || currentShow.descriptionEn) && (
+              <p className="text-xs text-gray-300 mt-0.5">
+                {lang === "bn" ? currentShow.description : currentShow.descriptionEn}
+              </p>
+            )}
           </div>
         </div>
 
@@ -123,7 +146,7 @@ export function EpgGuide() {
             <div className="flex items-center gap-1 text-gray-400">
               <span className="text-[11px] text-gray-500 uppercase">{t("Start", "শুরু")}:</span>
               <span className="font-semibold text-gray-200">
-                {formatTimeDigits(`${currentShow.startTime}:00`, lang)}
+                {currentShow ? formatTimeDigits(`${currentShow.startTime}:00`, lang) : "--:--"}
               </span>
             </div>
 
@@ -152,18 +175,18 @@ export function EpgGuide() {
             <div className="flex items-center gap-1 text-gray-400">
               <span className="text-[11px] text-gray-500 uppercase">{t("End", "সমাপ্তি")}:</span>
               <span className="font-semibold text-gray-200">
-                {formatTimeDigits(`${currentShow.endTime}:00`, lang)}
+                {currentShow ? formatTimeDigits(`${currentShow.endTime}:00`, lang) : "--:--"}
               </span>
             </div>
           </div>
 
           {/* Smooth Dynamic Progress Bar */}
-          <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden shadow-inner">
+          {currentShow && <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden shadow-inner">
             <div
               className="h-full bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-400 rounded-full transition-all duration-1000 ease-linear shadow-lg"
               style={{ width: `${progressPercent}%` }}
             />
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -188,7 +211,12 @@ export function EpgGuide() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[520px] overflow-y-auto pr-1">
             {epgList.map((show, idx) => {
               const isCurrent = idx === currentIndex;
-              const isPast = idx < currentIndex;
+              const showStart = show.startTime.split(":").map(Number);
+              const showStartMinutes = showStart[0] * 60 + showStart[1];
+              const localClock = now ? getClockParts(now, timeZone) : null;
+              const isPast = currentIndex >= 0
+                ? idx < currentIndex
+                : Boolean(localClock && showStartMinutes < localClock.hour * 60 + localClock.minute);
               return (
                 <div
                   key={idx}

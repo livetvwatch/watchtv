@@ -14,7 +14,6 @@ import {
   Heart,
   TrendingUp,
   Compass,
-  Star,
   Film,
 } from "lucide-react";
 
@@ -32,7 +31,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
 };
 
 export function CategoryPills() {
-  const { selectedCategory, setSelectedCategory, countryFilter, lang, favorites } = useApp();
+  const { selectedCategory, setSelectedCategory, countryFilter, lang } = useApp();
 
   const getCategoryCount = (catId: CategoryId) => {
     const list = CHANNELS.filter((c) => {
@@ -57,8 +56,8 @@ export function CategoryPills() {
             onClick={() => setSelectedCategory(cat.id)}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-200 border ${
               isSelected
-                ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-950/50 scale-[1.02]"
-                : "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border-white/10"
+                ? "bg-gradient-to-br from-rose-400/35 via-rose-500/20 to-white/[0.06] text-white border-rose-200/40 shadow-lg shadow-rose-950/30 ring-1 ring-white/10 scale-[1.02]"
+                : "bg-white/[0.035] hover:bg-white/[0.09] text-gray-300 hover:text-white border-white/10 hover:border-white/20"
             }`}
           >
             <span className={isSelected ? "text-white" : "text-gray-400"}>

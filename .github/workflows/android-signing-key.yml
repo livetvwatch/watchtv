@@ -1,0 +1,38 @@
+name: Create Android signing key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  create-signing-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Check signing password secrets
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Add ANDROID_KEYSTORE_PASSWORD first" && exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "Add ANDROID_KEY_ALIAS first (use watchtv)" && exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "Add ANDROID_KEY_PASSWORD first" && exit 1)
+          keytool -genkeypair -v \
+            -keystore watchtv-release.keystore \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEY_PASSWORD" \
+            -dname "CN=WatchTV Android, O=WatchTV, C=IN"
+
+      - name: Upload the one-time keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: watchtv-signing-key
+          path: watchtv-release.keystore
+          retention-days: 1

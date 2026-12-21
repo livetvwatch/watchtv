@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import Image from "next/image";
 import { AppProvider, useApp } from "@/lib/context";
 import { CHANNELS } from "@/lib/channels";
 import { Channel } from "@/lib/types";
@@ -13,19 +14,15 @@ import { EpgGuide } from "@/components/EpgGuide";
 import { CustomStreamModal } from "@/components/CustomStreamModal";
 import { ShortcutsModal } from "@/components/ShortcutsModal";
 import { StatsModal } from "@/components/StatsModal";
+import { AndroidUpdateNotice } from "@/components/AndroidUpdateNotice";
 import {
+  ArrowUp,
+  Search,
   Tv,
   Star,
-  Share2,
-  Clock,
-  Sparkles,
-  Flame,
-  Radio,
   History,
-  Grid,
   ChevronRight,
   ChevronLeft,
-  Info,
 } from "lucide-react";
 
 function MainDashboard() {
@@ -36,6 +33,7 @@ function MainDashboard() {
     countryFilter,
     setCountryFilter,
     searchQuery,
+    setSearchQuery,
     favorites,
     isFavorite,
     toggleFavorite,
@@ -46,6 +44,18 @@ function MainDashboard() {
     lang,
     t,
   } = useApp();
+  const [failedAvatarLogo, setFailedAvatarLogo] = useState<string | null>(null);
+  const [showJumpToTop, setShowJumpToTop] = useState(false);
+
+  React.useEffect(() => {
+    const updateVisibility = () => {
+      const shouldShow = window.scrollY > 480;
+      setShowJumpToTop((current) => current === shouldShow ? current : shouldShow);
+    };
+    updateVisibility();
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    return () => window.removeEventListener("scroll", updateVisibility);
+  }, []);
 
   // Filter channels based on country, search and category
   const filteredChannels = useMemo(() => {
@@ -57,7 +67,7 @@ function MainDashboard() {
       }
 
       // Favorites filter
-      if (selectedCategory === ("favorites" as any)) {
+      if (selectedCategory === "favorites") {
         if (!favorites.includes(ch.id)) return false;
       } else if (selectedCategory !== "all") {
         if (ch.category !== selectedCategory) return false;
@@ -90,14 +100,15 @@ function MainDashboard() {
   }, [recentChannels]);
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-gray-100 flex flex-col selection:bg-rose-500 selection:text-white">
+    <div className="min-h-screen bg-transparent text-gray-100 flex flex-col selection:bg-rose-500 selection:text-white">
       {/* Top Navbar */}
       <Navbar />
+      <AndroidUpdateNotice />
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 space-y-8">
         {/* Main TV Screen Section */}
-        <section className="relative">
+        <section id="player" className="relative scroll-mt-4">
           {isMultiView ? (
             <MultiViewPlayer />
           ) : (
@@ -109,14 +120,19 @@ function MainDashboard() {
                 <div className="flex items-center gap-4 min-w-0">
                   {/* Channel Avatar */}
                   <div
-                    className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-lg text-white shadow-lg shrink-0 border border-white/20 p-1 bg-black/40"
+                    className="relative w-14 h-14 rounded-2xl flex items-center justify-center font-black text-lg text-white shadow-lg shrink-0 border border-white/20 p-1 bg-black/40"
                     style={{ borderColor: currentChannel.themeColor }}
                   >
-                    {currentChannel.logo ? (
-                      <img
+                    {currentChannel.logo && failedAvatarLogo !== currentChannel.logo ? (
+                      <Image
                         src={currentChannel.logo}
                         alt={currentChannel.name}
-                        className="w-full h-full object-contain"
+                        fill
+                        sizes="56px"
+                        unoptimized={currentChannel.logo.startsWith("http")}
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedAvatarLogo(currentChannel.logo)}
+                        className="object-contain"
                       />
                     ) : (
                       currentChannel.name.slice(0, 3)
@@ -207,8 +223,8 @@ function MainDashboard() {
                   onClick={() => setCurrentChannel(ch)}
                   className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap transition-all shrink-0 ${
                     ch.id === currentChannel.id
-                      ? "bg-rose-600/20 text-rose-300 border-rose-500/40"
-                      : "bg-white/5 hover:bg-white/10 text-gray-300 border-white/10"
+                      ? "bg-gradient-to-br from-rose-400/25 to-white/[0.04] text-rose-100 border-rose-200/30 shadow-inner shadow-white/10 backdrop-blur-xl"
+                      : "bg-white/[0.035] hover:bg-white/[0.09] text-gray-300 border-white/10 hover:border-white/20 backdrop-blur-xl"
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
@@ -220,8 +236,8 @@ function MainDashboard() {
         )}
 
         {/* Channel Explorer & Directory */}
-        <section className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section id="channels" className="space-y-4 scroll-mt-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
                 <span>
@@ -235,31 +251,62 @@ function MainDashboard() {
                   {filteredChannels.length} {t("Live", "লাইভ")}
                 </span>
               </h2>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-300/90">
                 {t(
-                  "Watch 30+ free live channels from Bangladesh & India in HD",
-                  "বাংলাদেশ ও ভারতের ৩০টিরও বেশি ফ্রি লাইভ টিভি চ্যানেল সরাসরি উপভোগ করুন"
+                  `Watch ${CHANNELS.length}+ free live channels from India & Bangladesh`,
+                  `ভারত ও বাংলাদেশের ${CHANNELS.length}+ টি ফ্রি লাইভ টিভি চ্যানেল সরাসরি উপভোগ করুন`
                 )}
               </p>
             </div>
 
+            <div className="relative group w-full lg:w-56 lg:shrink-0 xl:w-72">
+              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-300/80 transition-colors group-focus-within:text-rose-300" aria-hidden="true" />
+              <input
+                id="channel-search"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={t(
+                  `Search ${CHANNELS.length}+ India & BD channels...`,
+                  `${CHANNELS.length}+ ভারত ও বাংলাদেশের চ্যানেল খুঁজুন...`
+                )}
+                aria-label={t("Search channels", "চ্যানেল খুঁজুন")}
+                className="glass-control w-full rounded-2xl py-3 pl-12 pr-14 text-sm text-white placeholder-gray-300/70 outline-none transition focus:border-rose-300/60 focus:bg-white/[0.12] focus:ring-2 focus:ring-rose-400/25"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label={t("Clear search", "সার্চ মুছুন")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-xs text-gray-300 transition hover:bg-white/15 hover:text-white"
+                >
+                  ✕
+                </button>
+              ) : (
+                <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] text-gray-300 sm:inline-block">
+                  /
+                </kbd>
+              )}
+            </div>
+
             {/* Region / Country Selector Tabs */}
-            <div className="flex items-center gap-1.5 p-1 bg-white/5 border border-white/10 rounded-xl self-start sm:self-auto shrink-0">
+            <div className="glass-surface flex items-center gap-1.5 p-1 rounded-xl self-start sm:self-auto shrink-0">
               <button
-                onClick={() => setCountryFilter("ALL")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  countryFilter === "ALL"
-                    ? "bg-rose-600 text-white shadow-md shadow-rose-950/40"
+                onClick={() => setCountryFilter("IN")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  countryFilter === "IN"
+                    ? "bg-gradient-to-br from-amber-300/35 to-amber-600/30 text-white shadow-inner shadow-white/15 border border-white/15 backdrop-blur-xl"
                     : "text-gray-400 hover:text-white"
                 }`}
               >
-                🌎 {t("All", "সকল")}
+                <span>🇮🇳</span>
+                <span>{t("India", "ভারত")}</span>
               </button>
               <button
                 onClick={() => setCountryFilter("BD")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
                   countryFilter === "BD"
-                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/40"
+                    ? "bg-gradient-to-br from-emerald-300/35 to-emerald-600/30 text-white shadow-inner shadow-white/15 border border-white/15 backdrop-blur-xl"
                     : "text-gray-400 hover:text-white"
                 }`}
               >
@@ -267,15 +314,14 @@ function MainDashboard() {
                 <span>{t("Bangladesh", "বাংলাদেশ")}</span>
               </button>
               <button
-                onClick={() => setCountryFilter("IN")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  countryFilter === "IN"
-                    ? "bg-amber-600 text-white shadow-md shadow-amber-950/40"
+                onClick={() => setCountryFilter("ALL")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  countryFilter === "ALL"
+                    ? "bg-gradient-to-br from-rose-300/35 to-rose-600/30 text-white shadow-inner shadow-white/15 border border-white/15 backdrop-blur-xl"
                     : "text-gray-400 hover:text-white"
                 }`}
               >
-                <span>🇮🇳</span>
-                <span>{t("India", "ভারত")}</span>
+                🌎 {t("All", "সকল")}
               </button>
             </div>
           </div>
@@ -328,6 +374,21 @@ function MainDashboard() {
           </p>
         </div>
       </footer>
+
+      <button
+        type="button"
+        aria-label={t("Jump to top", "উপরে যান")}
+        title={t("Jump to top", "উপরে যান")}
+        onClick={() => window.scrollTo({
+          top: 0,
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        })}
+        className={`glass-control fixed bottom-5 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full text-white shadow-xl shadow-black/30 transition-all duration-200 hover:-translate-y-1 hover:border-rose-200/50 hover:text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 sm:bottom-7 sm:right-7 ${
+          showJumpToTop ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
+        }`}
+      >
+        <ArrowUp className="h-5 w-5" aria-hidden="true" />
+      </button>
 
       {/* Global Modals */}
       <CustomStreamModal />

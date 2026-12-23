@@ -89,6 +89,10 @@ function MainDashboard() {
       }
 
       return true;
+    }).sort((a, b) => {
+      const priority = (id: string) =>
+        id === "zeebangla" ? 0 : id === "starjalsha" ? 1 : 2;
+      return priority(a.id) - priority(b.id);
     });
   }, [countryFilter, selectedCategory, searchQuery, favorites]);
 

@@ -63,6 +63,7 @@ export function VideoPlayer() {
   } = useApp();
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const youtubeIframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const hlsRef = useRef<Hls | null>(null);
 
@@ -95,6 +96,68 @@ export function VideoPlayer() {
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+
+  useEffect(() => {
+    if (currentSource.type !== "youtube") return;
+
+    const handleYoutubeMessage = (event: MessageEvent) => {
+      const iframe = youtubeIframeRef.current;
+      if (!iframe || event.source !== iframe.contentWindow) return;
+
+      let message: {
+        event?: string;
+        info?: { playerState?: number };
+        infoNumber?: number;
+      };
+      try {
+        message = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+
+      if (message.event === "onReady") {
+        iframe.contentWindow?.postMessage(
+          JSON.stringify({
+            event: "command",
+            func: isPlayingRef.current ? "playVideo" : "pauseVideo",
+            args: [],
+          }),
+          "*"
+        );
+      }
+
+      if (message.event === "infoDelivery") {
+        const playerState = message.info?.playerState;
+        if (playerState === 1 || playerState === 3) {
+          youtubeFrameReadyRef.current = true;
+          if (streamTimeoutRef.current) {
+            clearTimeout(streamTimeoutRef.current);
+            streamTimeoutRef.current = null;
+          }
+          setIsLoading(false);
+          setStreamError(null);
+          setStreamStatus("live");
+        } else if (playerState === 0) {
+          const switched = failoverRef.current?.() ?? false;
+          if (!switched) setStreamStatus("offline");
+        } else if (playerState === -1) {
+          setStreamStatus("connecting");
+        }
+      }
+
+      if (message.event === "onError") {
+        const switched = failoverRef.current?.();
+        if (!switched) {
+          setStreamError(tRef.current("Unable to play this YouTube stream.", "এই YouTube stream চালানো যাচ্ছে না।"));
+          setStreamStatus("offline");
+          setIsLoading(false);
+        }
+      }
+    };
+
+    window.addEventListener("message", handleYoutubeMessage);
+    return () => window.removeEventListener("message", handleYoutubeMessage);
+  }, [currentSource.type]);
 
   // Mouse activity tracker for HUD auto-hide
   const handleMouseMove = useCallback(() => {
@@ -261,7 +324,7 @@ export function VideoPlayer() {
           );
         }
       }
-    }, currentSource.type === "youtube" ? 15000 : 12000);
+    }, 3000);
 
     // If source is YouTube, we render the YouTube embed iframe instead
     if (currentSource.type === "youtube") {
@@ -317,9 +380,9 @@ export function VideoPlayer() {
         backBufferLength: 60,
         maxBufferLength: 30,
         liveSyncDurationCount: 3,
-        manifestLoadingTimeOut: 10000,
-        levelLoadingTimeOut: 10000,
-        fragLoadingTimeOut: 15000,
+        manifestLoadingTimeOut: 3000,
+        levelLoadingTimeOut: 3000,
+        fragLoadingTimeOut: 3000,
       });
 
       hlsRef.current = hls;
@@ -493,6 +556,35 @@ export function VideoPlayer() {
     video.muted = isMuted;
     video.volume = volume;
   }, [volume, isMuted]);
+
+  useEffect(() => {
+    if (currentSource.type !== "youtube") return;
+    const frame = youtubeIframeRef.current?.contentWindow;
+    frame?.postMessage(
+      JSON.stringify({
+        event: "command",
+        func: isPlaying ? "playVideo" : "pauseVideo",
+        args: [],
+      }),
+      "*"
+    );
+    frame?.postMessage(
+      JSON.stringify({
+        event: "command",
+        func: isMuted ? "mute" : "unMute",
+        args: [],
+      }),
+      "*"
+    );
+    frame?.postMessage(
+      JSON.stringify({
+        event: "command",
+        func: "setVolume",
+        args: [Math.round(volume * 100)],
+      }),
+      "*"
+    );
+  }, [currentSource.type, isPlaying, isMuted, volume]);
 
   // Helper to safely lock orientation to landscape on mobile
   const tryLockLandscape = () => {
@@ -759,11 +851,18 @@ export function VideoPlayer() {
   };
 
   const handleYoutubeFrameLoad = () => {
-    // The iframe load event only confirms that YouTube's shell loaded. It does
-    // not mean the requested live stream exists or that media is playing. Keep
-    // the connection timeout active so an unavailable live_stream endpoint
-    // falls through to the next source instead of leaving a black player that
-    // is incorrectly marked as ready.
+    youtubeIframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "listening", id: "watchtv-youtube-player" }),
+      "*"
+    );
+    youtubeIframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({
+        event: "command",
+        func: isPlayingRef.current ? "playVideo" : "pauseVideo",
+        args: [],
+      }),
+      "*"
+    );
   };
 
   const handleYoutubeFrameError = () => {
@@ -881,13 +980,14 @@ export function VideoPlayer() {
           /* Official YouTube 24/7 Live Stream Embed */
           <div className="w-full h-full relative">
             <iframe
+              ref={youtubeIframeRef}
               key={currentSource.id}
               src={
                 currentSource.channelId
-                  ? `https://www.youtube.com/embed/live_stream?channel=${currentSource.channelId}&autoplay=1&mute=${isMuted ? 1 : 0}&rel=0&playsinline=1&modestbranding=1`
+                  ? `https://www.youtube.com/embed/live_stream?channel=${currentSource.channelId}&autoplay=1&mute=${isMuted ? 1 : 0}&enablejsapi=1&rel=0&playsinline=1&modestbranding=1`
                   : `https://www.youtube.com/embed/${
                       currentSource.youtubeId || "GATXTJQvlNs"
-                    }?autoplay=1&mute=${isMuted ? 1 : 0}&rel=0&playsinline=1&modestbranding=1`
+                    }?autoplay=1&mute=${isMuted ? 1 : 0}&enablejsapi=1&rel=0&playsinline=1&modestbranding=1`
               }
               title={`${currentChannel.name} Live`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"

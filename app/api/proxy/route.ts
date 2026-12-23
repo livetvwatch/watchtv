@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 3000);
 
     const upstreamResponse = await fetch(targetUrl, {
       headers,

@@ -44,7 +44,7 @@ export interface Channel {
   descriptionBn: string;
   badge?: string;
   themeColor: string;
-  country?: "BD" | "IN";
+  country?: string;
   sources: StreamSource[];
   defaultSourceId: string;
   epg: EpgProgram[];

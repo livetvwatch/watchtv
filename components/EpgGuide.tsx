@@ -93,9 +93,11 @@ export function EpgGuide() {
               </span>
             </h3>
             <p className="text-xs text-gray-400">
-              {hasLiveGuide ? t("Live EPG", "লাইভ EPG") : t("Bundled schedule", "সংরক্ষিত সূচি")} · {currentChannel.country === "BD"
+              {hasLiveGuide ? t("Live EPG", "লাইভ EPG") : t("Bundled schedule", "সংরক্ষিত সূচি")} · {timeZone === "Asia/Dhaka"
                 ? t("Dhaka time", "ঢাকার সময়")
-                : t("India time", "ভারতের সময়")}
+                : timeZone === "Asia/Kolkata"
+                ? t("India time", "ভারতের সময়")
+                : t("Local time", "স্থানীয় সময়")}
             </p>
           </div>
         </div>

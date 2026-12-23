@@ -171,7 +171,9 @@ Android app `capacitor.config.ts`-এর `server.url` থেকে web UI নে
 │   ├── CategoryPills.tsx # ক্যাটাগরি ও দেশভিত্তিক ফিল্টার বার
 │   └── Navbar.tsx        # হেডার, সার্চ, ল্যাঙ্গুয়েজ ও কাস্টম স্ট্রিম বাটন
 ├── lib/
-│   ├── channels.ts       # চ্যানেল, স্ট্রিম ও bundled EPG fallback ডেটা
+│   ├── channels.ts       # মূল চ্যানেল ডেটা ও BDIX playlist merge
+│   ├── bdix-playlist.ts  # Playlist source fallback ও নতুন channel তৈরির logic
+│   ├── bdix-playlist-data.json # BDIX playlist snapshot; credential-bearing URL বাদ
 │   ├── context.ts        # অ্যাপ স্টেট ও প্লেব্যাক কনটেক্সট প্রোভাইডার
 │   ├── epg.ts            # রিয়েল-টাইম লাইভ শো ডিটেকশন ও টাইমার হুক
 │   └── types.ts          # টাইপস্ক্রিপ্ট ইন্টারফেস ও ডেটা টাইপ

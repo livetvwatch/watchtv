@@ -245,7 +245,7 @@ function MainDashboard() {
                     ? t("Bangladeshi TV Channels", "বাংলাদেশের টিভি চ্যানেল")
                     : countryFilter === "IN"
                     ? t("Indian TV Channels", "ভারতের টিভি চ্যানেল")
-                    : t("Bangladesh & India TV Channels", "বাংলাদেশ ও ভারতের সকল টিভি চ্যানেল")}
+                    : t("Global Live TV Channels", "বিশ্বের লাইভ টিভি চ্যানেল")}
                 </span>
                 <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">
                   {filteredChannels.length} {t("Live", "লাইভ")}
@@ -253,8 +253,8 @@ function MainDashboard() {
               </h2>
               <p className="text-xs text-gray-300/90">
                 {t(
-                  `Watch ${CHANNELS.length}+ free live channels from India & Bangladesh`,
-                  `ভারত ও বাংলাদেশের ${CHANNELS.length}+ টি ফ্রি লাইভ টিভি চ্যানেল সরাসরি উপভোগ করুন`
+                  `Watch ${CHANNELS.length}+ live TV channels from around the world`,
+                  `বিশ্বজুড়ে ${CHANNELS.length}+ টি লাইভ টিভি চ্যানেল দেখুন`
                 )}
               </p>
             </div>
@@ -267,8 +267,8 @@ function MainDashboard() {
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder={t(
-                  `Search ${CHANNELS.length}+ India & BD channels...`,
-                  `${CHANNELS.length}+ ভারত ও বাংলাদেশের চ্যানেল খুঁজুন...`
+                  `Search ${CHANNELS.length}+ global channels...`,
+                  `বিশ্বের ${CHANNELS.length}+ টি চ্যানেল খুঁজুন...`
                 )}
                 aria-label={t("Search channels", "চ্যানেল খুঁজুন")}
                 className="glass-control w-full rounded-2xl py-3 pl-12 pr-14 text-sm text-white placeholder-gray-300/70 outline-none transition focus:border-rose-300/60 focus:bg-white/[0.12] focus:ring-2 focus:ring-rose-400/25"

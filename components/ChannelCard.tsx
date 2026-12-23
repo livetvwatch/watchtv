@@ -8,6 +8,15 @@ import { Star, Play } from "lucide-react";
 
 import { getChannelTimeZone, getCurrentEpgShow, useCurrentTime } from "@/lib/epg";
 
+function getCountryBadge(country?: string): string {
+  const code = country?.trim().toUpperCase();
+  if (!code) return "🌐";
+  const flag = /^[A-Z]{2}$/.test(code)
+    ? String.fromCodePoint(...Array.from(code, (letter) => 127397 + letter.charCodeAt(0)))
+    : "🌐";
+  return `${flag} ${code}`;
+}
+
 interface ChannelCardProps {
   channel: Channel;
   onSelect: (channel: Channel) => void;
@@ -65,7 +74,7 @@ export function ChannelCard({ channel, onSelect }: ChannelCardProps) {
             )}
 
             <span className="px-1.5 py-0.5 rounded-md bg-slate-950/85 text-gray-200 text-[10px] font-semibold border border-white/10">
-              {channel.country === "IN" ? "🇮🇳 IN" : "🇧🇩 BD"}
+              {getCountryBadge(channel.country)}
             </span>
           </div>
 

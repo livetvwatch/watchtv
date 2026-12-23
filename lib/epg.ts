@@ -22,7 +22,7 @@ export function useCurrentTime(intervalMs = 1000): Date | null {
   return time;
 }
 
-export function getChannelTimeZone(country?: "BD" | "IN"): string | undefined {
+export function getChannelTimeZone(country?: string): string | undefined {
   if (country === "BD") return "Asia/Dhaka";
   if (country === "IN") return "Asia/Kolkata";
   return undefined;

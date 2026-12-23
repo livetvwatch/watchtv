@@ -324,7 +324,7 @@ export function VideoPlayer() {
           );
         }
       }
-    }, 3000);
+    }, 10000);
 
     // If source is YouTube, we render the YouTube embed iframe instead
     if (currentSource.type === "youtube") {
@@ -380,9 +380,9 @@ export function VideoPlayer() {
         backBufferLength: 60,
         maxBufferLength: 30,
         liveSyncDurationCount: 3,
-        manifestLoadingTimeOut: 3000,
-        levelLoadingTimeOut: 3000,
-        fragLoadingTimeOut: 3000,
+        manifestLoadingTimeOut: 10000,
+        levelLoadingTimeOut: 10000,
+        fragLoadingTimeOut: 10000,
       });
 
       hlsRef.current = hls;
